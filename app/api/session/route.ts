@@ -2,7 +2,10 @@ import { cookies } from "next/headers";
 import { nanoid } from "nanoid";
 import { getSessionStore } from "@/lib/session";
 import { SESSION_TTL_SECONDS } from "@/lib/session/session-store";
+import { logger, newErrorId } from "@/lib/logger";
 import type { ShoppingState } from "@/lib/types/shopping";
+
+const SCOPE = "api/session";
 
 /**
  * Session persistence endpoint (Phase 8 + session persistence).
@@ -45,10 +48,19 @@ async function resolveSessionId(preferred?: string | null): Promise<string> {
 }
 
 export async function GET(req: Request) {
-  const url = new URL(req.url);
-  const sessionId = await resolveSessionId(url.searchParams.get("sessionId"));
-  const state = await getSessionStore().get(sessionId);
-  return Response.json({ sessionId, state });
+  try {
+    const url = new URL(req.url);
+    const sessionId = await resolveSessionId(url.searchParams.get("sessionId"));
+    const state = await getSessionStore().get(sessionId);
+    return Response.json({ sessionId, state });
+  } catch (error) {
+    const errorId = newErrorId();
+    logger.error(SCOPE, "Failed to load session", { errorId, error });
+    return Response.json(
+      { error: "Failed to load session.", errorId },
+      { status: 500 }
+    );
+  }
 }
 
 export async function POST(req: Request) {
@@ -59,11 +71,24 @@ export async function POST(req: Request) {
     // Empty / invalid body — fall back to cookie-based session resolution.
   }
 
-  const sessionId = await resolveSessionId(body.sessionId);
+  try {
+    const sessionId = await resolveSessionId(body.sessionId);
 
-  if (body.state) {
-    await getSessionStore().save(sessionId, body.state);
+    if (body.state) {
+      await getSessionStore().save(sessionId, body.state);
+    }
+
+    return Response.json({ sessionId, ok: true });
+  } catch (error) {
+    const errorId = newErrorId();
+    logger.error(SCOPE, "Failed to save session", {
+      errorId,
+      hasState: Boolean(body.state),
+      error,
+    });
+    return Response.json(
+      { ok: false, error: "Failed to save session.", errorId },
+      { status: 500 }
+    );
   }
-
-  return Response.json({ sessionId, ok: true });
 }

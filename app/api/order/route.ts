@@ -1,5 +1,8 @@
 import { callKaprukaTool } from "@/lib/kapruka/mcp-actions";
 import { isToolError, parseOrderResult } from "@/lib/kapruka/parsers";
+import { logger, newErrorId } from "@/lib/logger";
+
+const SCOPE = "api/order";
 
 /**
  * Direct order API — thin wrapper around the `kapruka_create_order` MCP tool.
@@ -30,7 +33,10 @@ export async function POST(req: Request) {
   let body: OrderRequestBody;
   try {
     body = (await req.json()) as OrderRequestBody;
-  } catch {
+  } catch (error) {
+    logger.warn(SCOPE, "create_order received an invalid request body", {
+      error,
+    });
     return Response.json(
       { ok: false, error: "Invalid request body." },
       { status: 400 }
@@ -55,6 +61,14 @@ export async function POST(req: Request) {
     !recipientPhone ||
     !recipientAddress
   ) {
+    logger.warn(SCOPE, "create_order rejected: missing required fields", {
+      itemCount: Array.isArray(items) ? items.length : 0,
+      hasDeliveryCity: Boolean(deliveryCity),
+      hasDeliveryDate: Boolean(deliveryDate),
+      hasRecipientName: Boolean(recipientName),
+      hasRecipientPhone: Boolean(recipientPhone),
+      hasRecipientAddress: Boolean(recipientAddress),
+    });
     return Response.json(
       { ok: false, error: "Missing required order fields." },
       { status: 400 }
@@ -77,27 +91,52 @@ export async function POST(req: Request) {
     });
 
     if (isToolError(output)) {
+      logger.warn(SCOPE, "create_order returned a tool error", {
+        tool: "kapruka_create_order",
+        itemCount: items.length,
+        deliveryCity,
+      });
       return Response.json(
         { ok: false, error: "The order could not be placed. Please try again." },
         { status: 502 }
       );
     }
 
-    const order = parseOrderResult(output);
+    const order = parseOrderResult(output, "kapruka_create_order");
     if (!order || (!order.orderNumber && !order.paymentUrl)) {
+      logger.warn(SCOPE, "create_order result could not be confirmed", {
+        tool: "kapruka_create_order",
+        itemCount: items.length,
+        deliveryCity,
+      });
       return Response.json(
         { ok: false, error: "We couldn't confirm your order. Please try again." },
         { status: 502 }
       );
     }
 
+    logger.info(SCOPE, "Order placed", {
+      itemCount: items.length,
+      deliveryCity,
+      hasOrderNumber: Boolean(order.orderNumber),
+      hasPaymentUrl: Boolean(order.paymentUrl),
+    });
     return Response.json({ ok: true, order });
-  } catch {
+  } catch (error) {
+    const errorId = newErrorId();
+    logger.error(SCOPE, "create_order failed", {
+      errorId,
+      tool: "kapruka_create_order",
+      itemCount: items.length,
+      deliveryCity,
+      error,
+    });
     return Response.json(
       {
         ok: false,
         error:
           "Sorry, we hit a snag placing your order. Please try again in a moment.",
+        errorId,
       },
       { status: 500 }
     );

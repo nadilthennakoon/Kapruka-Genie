@@ -4,6 +4,9 @@ import {
   parseDeliveryCities,
   parseDeliveryQuote,
 } from "@/lib/kapruka/parsers";
+import { logger, newErrorId } from "@/lib/logger";
+
+const SCOPE = "api/delivery";
 
 /**
  * Delivery API — thin wrappers around the Kapruka MCP delivery tools, used by
@@ -29,12 +32,26 @@ export async function GET(req: Request) {
       query: query || undefined,
     });
     if (isToolError(output)) {
+      logger.warn(SCOPE, "list_delivery_cities returned a tool error", {
+        tool: "kapruka_list_delivery_cities",
+        queryLength: query.length,
+      });
       return Response.json({ ok: false, cities: [] }, { status: 502 });
     }
-    const cities = parseDeliveryCities(output).slice(0, 25);
+    const cities = parseDeliveryCities(
+      output,
+      "kapruka_list_delivery_cities"
+    ).slice(0, 25);
     return Response.json({ ok: true, cities });
-  } catch {
-    return Response.json({ ok: false, cities: [] }, { status: 500 });
+  } catch (error) {
+    const errorId = newErrorId();
+    logger.error(SCOPE, "list_delivery_cities failed", {
+      errorId,
+      tool: "kapruka_list_delivery_cities",
+      queryLength: query.length,
+      error,
+    });
+    return Response.json({ ok: false, cities: [], errorId }, { status: 500 });
   }
 }
 
@@ -48,7 +65,10 @@ export async function POST(req: Request) {
   let body: DeliveryCheckBody;
   try {
     body = (await req.json()) as DeliveryCheckBody;
-  } catch {
+  } catch (error) {
+    logger.warn(SCOPE, "check_delivery received an invalid request body", {
+      error,
+    });
     return Response.json(
       { ok: false, error: "Invalid request body." },
       { status: 400 }
@@ -70,14 +90,24 @@ export async function POST(req: Request) {
     });
 
     if (isToolError(output)) {
+      logger.warn(SCOPE, "check_delivery returned a tool error", {
+        tool: "kapruka_check_delivery",
+        city: body.city,
+        hasDate: Boolean(body.date),
+      });
       return Response.json({
         ok: false,
         error: `We can't deliver to ${body.city} on that date. Try another city or date.`,
       });
     }
 
-    const quote = parseDeliveryQuote(output);
+    const quote = parseDeliveryQuote(output, "kapruka_check_delivery");
     if (!quote) {
+      logger.warn(SCOPE, "check_delivery could not be parsed into a quote", {
+        tool: "kapruka_check_delivery",
+        city: body.city,
+        hasDate: Boolean(body.date),
+      });
       return Response.json({
         ok: false,
         error: `Delivery to ${body.city} couldn't be confirmed. Try another city or date.`,
@@ -85,11 +115,20 @@ export async function POST(req: Request) {
     }
 
     return Response.json({ ok: true, quote });
-  } catch {
+  } catch (error) {
+    const errorId = newErrorId();
+    logger.error(SCOPE, "check_delivery failed", {
+      errorId,
+      tool: "kapruka_check_delivery",
+      city: body.city,
+      hasDate: Boolean(body.date),
+      error,
+    });
     return Response.json(
       {
         ok: false,
         error: "Sorry, we couldn't check delivery right now. Please try again.",
+        errorId,
       },
       { status: 500 }
     );

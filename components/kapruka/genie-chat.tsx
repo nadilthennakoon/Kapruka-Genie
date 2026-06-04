@@ -26,6 +26,7 @@ import {
 } from "@/components/kapruka/quick-reply-chips";
 import { detectLanguage } from "@/lib/i18n/detect-language";
 import { t } from "@/lib/i18n/labels";
+import { logger } from "@/lib/logger";
 import {
   advanceJourney,
   journeyStartState,
@@ -54,7 +55,11 @@ import type { ShoppingState } from "@/lib/types/shopping";
  */
 
 export function GenieChat() {
-  const { messages, sendMessage, status, error, regenerate } = useChat();
+  const { messages, sendMessage, status, error, regenerate } = useChat({
+    onError: (err) => {
+      logger.error("genie-chat", "useChat stream error", { error: err });
+    },
+  });
   const language = useShoppingStore((s) => s.language);
   const journey = useShoppingStore((s) => s.journey);
   // Stream-level failures (MCP down, rate limit, network) surface here. Tool

@@ -16,6 +16,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { Spinner } from "@/components/ui/spinner";
+import { logger } from "@/lib/logger";
 import type { DeliveryQuote, Language } from "@/lib/types/shopping";
 import { cn } from "@/lib/utils";
 import { ChevronsUpDownIcon, MapPinIcon } from "lucide-react";
@@ -67,8 +68,14 @@ export function DeliveryForm({
         );
         const data = (await res.json()) as { cities?: string[] };
         setCities(data.cities ?? []);
-      } catch {
+      } catch (err) {
         // Aborted or network error — leave the existing list in place.
+        // Aborts are expected on rapid typing, so don't log them as errors.
+        if (!(err instanceof DOMException && err.name === "AbortError")) {
+          logger.warn("delivery-form", "City autocomplete request failed", {
+            error: err,
+          });
+        }
       } finally {
         setLoadingCities(false);
       }
@@ -108,7 +115,12 @@ export function DeliveryForm({
         onQuoteChange(null);
         setError(data.error ?? "Delivery is not available for that selection.");
       }
-    } catch {
+    } catch (err) {
+      logger.error("delivery-form", "Delivery check request failed", {
+        city,
+        hasDate: Boolean(date),
+        error: err,
+      });
       onQuoteChange(null);
       setError("We couldn't check delivery right now. Please try again.");
     } finally {

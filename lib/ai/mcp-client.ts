@@ -1,5 +1,8 @@
 import { createMCPClient, type MCPClient } from "@ai-sdk/mcp";
 import { kaprukaToolSchemas } from "@/lib/ai/tool-schemas";
+import { logger } from "@/lib/logger";
+
+const SCOPE = "mcp-client";
 
 /**
  * Creates an MCP client connected to the Kapruka MCP server over HTTP.
@@ -12,15 +15,21 @@ import { kaprukaToolSchemas } from "@/lib/ai/tool-schemas";
 export async function createKaprukaMCPClient(): Promise<MCPClient> {
   const url = process.env.KAPRUKA_MCP_URL;
   if (!url) {
+    logger.error(SCOPE, "KAPRUKA_MCP_URL is not configured");
     throw new Error(
       "KAPRUKA_MCP_URL is not set. See .env.example / docs/vertex-ai.md."
     );
   }
 
-  return createMCPClient({
-    transport: { type: "http", url },
-    clientName: "kapruka-genie",
-  });
+  try {
+    return await createMCPClient({
+      transport: { type: "http", url },
+      clientName: "kapruka-genie",
+    });
+  } catch (error) {
+    logger.error(SCOPE, "Failed to connect to Kapruka MCP server", { error });
+    throw error;
+  }
 }
 
 /**
@@ -29,6 +38,11 @@ export async function createKaprukaMCPClient(): Promise<MCPClient> {
  */
 export async function loadKaprukaTools() {
   const mcpClient = await createKaprukaMCPClient();
-  const tools = await mcpClient.tools({ schemas: kaprukaToolSchemas });
-  return { mcpClient, tools };
+  try {
+    const tools = await mcpClient.tools({ schemas: kaprukaToolSchemas });
+    return { mcpClient, tools };
+  } catch (error) {
+    logger.error(SCOPE, "Failed to load Kapruka MCP tools", { error });
+    throw error;
+  }
 }

@@ -1,3 +1,4 @@
+import { logger, truncate } from "@/lib/logger";
 import type {
   DeliveryQuote,
   OrderResult,
@@ -5,6 +6,21 @@ import type {
   OrderTimelineStep,
   Product,
 } from "@/lib/types/shopping";
+
+const SCOPE = "parsers";
+
+/**
+ * Log a parser fallback/failure with the originating tool and a truncated
+ * snippet of the raw input, so malformed MCP responses are recognizable in logs
+ * without dumping large/sensitive payloads.
+ */
+function logParseFallback(parser: string, output: unknown, tool?: string): void {
+  logger.warn(SCOPE, `${parser} could not parse tool output`, {
+    parser,
+    tool,
+    snippet: truncate(extractText(output)),
+  });
+}
 
 /**
  * Parsers that normalize Kapruka MCP tool output into typed domain objects.
@@ -124,7 +140,7 @@ function coerceProduct(raw: UnknownRecord, index: number): Product {
 }
 
 /** Parse a search-products tool result into a list of products. */
-export function parseSearchResults(output: unknown): Product[] {
+export function parseSearchResults(output: unknown, tool?: string): Product[] {
   const structured = extractStructured(output);
 
   let list: unknown[] = [];
@@ -138,32 +154,45 @@ export function parseSearchResults(output: unknown): Product[] {
     }
   }
 
-  return list
+  const products = list
     .filter((item): item is UnknownRecord => !!item && typeof item === "object")
     .map((item, i) => coerceProduct(item, i));
+
+  if (products.length === 0) {
+    logParseFallback("parseSearchResults", output, tool);
+  }
+
+  return products;
 }
 
 /** Parse a single-product tool result. */
-export function parseProduct(output: unknown): Product | null {
+export function parseProduct(output: unknown, tool?: string): Product | null {
   const structured = extractStructured(output);
   if (Array.isArray(structured)) {
     const first = structured[0];
-    return first && typeof first === "object"
-      ? coerceProduct(first as UnknownRecord, 0)
-      : null;
+    if (first && typeof first === "object") {
+      return coerceProduct(first as UnknownRecord, 0);
+    }
+    logParseFallback("parseProduct", output, tool);
+    return null;
   }
   if (structured && typeof structured === "object") {
     const obj = structured as UnknownRecord;
     const candidate = (obj.product ?? obj.data ?? obj) as UnknownRecord;
     return coerceProduct(candidate, 0);
   }
+  logParseFallback("parseProduct", output, tool);
   return null;
 }
 
 /** Parse a delivery-check tool result into a delivery quote. */
-export function parseDeliveryQuote(output: unknown): DeliveryQuote | null {
+export function parseDeliveryQuote(
+  output: unknown,
+  tool?: string
+): DeliveryQuote | null {
   const structured = extractStructured(output);
   if (!structured || typeof structured !== "object") {
+    logParseFallback("parseDeliveryQuote", output, tool);
     return null;
   }
   const obj = (
@@ -174,6 +203,7 @@ export function parseDeliveryQuote(output: unknown): DeliveryQuote | null {
 
   const city = asString(obj.city ?? obj.destination);
   if (!city) {
+    logParseFallback("parseDeliveryQuote", output, tool);
     return null;
   }
 
@@ -187,7 +217,7 @@ export function parseDeliveryQuote(output: unknown): DeliveryQuote | null {
 }
 
 /** Parse a list-delivery-cities tool result into a list of city names. */
-export function parseDeliveryCities(output: unknown): string[] {
+export function parseDeliveryCities(output: unknown, tool?: string): string[] {
   const structured = extractStructured(output);
 
   let list: unknown[] = [];
@@ -214,12 +244,19 @@ export function parseDeliveryCities(output: unknown): string[] {
     })
     .filter((name): name is string => Boolean(name && name.trim()));
 
+  if (names.length === 0) {
+    logParseFallback("parseDeliveryCities", output, tool);
+  }
+
   // De-duplicate while preserving order.
   return Array.from(new Set(names));
 }
 
 /** Parse a create-order tool result into an order result. */
-export function parseOrderResult(output: unknown): OrderResult | null {
+export function parseOrderResult(
+  output: unknown,
+  tool?: string
+): OrderResult | null {
   const structured = extractStructured(output);
   if (structured && typeof structured === "object") {
     const obj = structured as UnknownRecord;
@@ -240,18 +277,29 @@ export function parseOrderResult(output: unknown): OrderResult | null {
   const orderMatch = text.match(/\b([A-Z]{2}\d{4,})\b/);
   const urlMatch = text.match(/https?:\/\/\S+/);
   if (orderMatch || urlMatch) {
+    logger.warn(SCOPE, "parseOrderResult used regex fallback over text", {
+      parser: "parseOrderResult",
+      tool,
+      matchedOrderNumber: Boolean(orderMatch),
+      matchedPaymentUrl: Boolean(urlMatch),
+    });
     return {
       orderNumber: orderMatch?.[1] ?? "",
       paymentUrl: urlMatch?.[0] ?? "",
     };
   }
+  logParseFallback("parseOrderResult", output, tool);
   return null;
 }
 
 /** Parse a track-order tool result into a human-friendly timeline. */
-export function parseOrderTimeline(output: unknown): OrderTimeline | null {
+export function parseOrderTimeline(
+  output: unknown,
+  tool?: string
+): OrderTimeline | null {
   const structured = extractStructured(output);
   if (!structured || typeof structured !== "object") {
+    logParseFallback("parseOrderTimeline", output, tool);
     return null;
   }
   const obj = structured as UnknownRecord;
@@ -276,6 +324,7 @@ export function parseOrderTimeline(output: unknown): OrderTimeline | null {
   }
 
   if (!orderNumber && steps.length === 0 && !currentStatus) {
+    logParseFallback("parseOrderTimeline", output, tool);
     return null;
   }
 

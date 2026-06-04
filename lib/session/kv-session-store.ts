@@ -5,6 +5,9 @@ import {
   sessionKey,
   type SessionStore,
 } from "@/lib/session/session-store";
+import { logger } from "@/lib/logger";
+
+const SCOPE = "kv-session-store";
 
 /**
  * Vercel KV–backed session store.
@@ -14,6 +17,7 @@ import {
  * is a no-op, so the chat route still works.
  */
 let client: VercelKV | null | undefined;
+let warnedMissingEnv = false;
 
 function getClient(): VercelKV | null {
   if (client !== undefined) {
@@ -24,6 +28,14 @@ function getClient(): VercelKV | null {
   const token = process.env.KV_REST_API_TOKEN;
 
   if (!url || !token) {
+    if (!warnedMissingEnv) {
+      warnedMissingEnv = true;
+      logger.warn(
+        SCOPE,
+        "KV env not configured; session persistence is disabled (no-op)",
+        { hasUrl: Boolean(url), hasToken: Boolean(token) }
+      );
+    }
     client = null;
     return client;
   }
@@ -41,7 +53,7 @@ export const kvSessionStore: SessionStore = {
     try {
       return await kv.get<Partial<ShoppingState>>(sessionKey(sessionId));
     } catch (error) {
-      console.error("[kv-session-store] get failed", error);
+      logger.error(SCOPE, "KV get failed", { sessionId, error });
       return null;
     }
   },
@@ -54,7 +66,7 @@ export const kvSessionStore: SessionStore = {
     try {
       await kv.set(sessionKey(sessionId), state, { ex: SESSION_TTL_SECONDS });
     } catch (error) {
-      console.error("[kv-session-store] save failed", error);
+      logger.error(SCOPE, "KV save failed", { sessionId, error });
     }
   },
 };

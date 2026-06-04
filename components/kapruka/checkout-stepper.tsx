@@ -6,6 +6,7 @@ import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { t } from "@/lib/i18n/labels";
+import { logger } from "@/lib/logger";
 import type { DeliveryQuote, Language, OrderResult } from "@/lib/types/shopping";
 import { cn } from "@/lib/utils";
 import { useCartStore } from "@/stores/use-cart-store";
@@ -109,14 +110,26 @@ export function CheckoutStepper({ language }: CheckoutStepperProps) {
         ok: boolean;
         order?: OrderResult;
         error?: string;
+        errorId?: string;
       };
       if (data.ok && data.order) {
         setOrder(data.order);
         clearCart();
       } else {
+        logger.warn("checkout-stepper", "Order request returned not-ok", {
+          status: res.status,
+          errorId: data.errorId,
+          itemCount: items.length,
+          deliveryCity: city,
+        });
         setOrderError(data.error ?? "We couldn't place your order. Please try again.");
       }
-    } catch {
+    } catch (err) {
+      logger.error("checkout-stepper", "Order request failed", {
+        itemCount: items.length,
+        deliveryCity: city,
+        error: err,
+      });
       setOrderError("Something went wrong placing your order. Please try again.");
     } finally {
       setPlacing(false);
