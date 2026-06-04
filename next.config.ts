@@ -1,7 +1,13 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  images: {
+    remotePatterns: [
+      { protocol: "https", hostname: "www.kapruka.com" },
+      { protocol: "https", hostname: "kapruka.com" },
+      { protocol: "https", hostname: "*.kapruka.com" },
+    ],
+  },
 };
 
 export default nextConfig;
