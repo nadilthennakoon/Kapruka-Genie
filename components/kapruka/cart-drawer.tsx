@@ -32,11 +32,17 @@ export function CartDrawer({ language }: CartDrawerProps) {
 
   const inCheckout = checkoutStep !== "cart";
 
+  const handleOpenChange = (open: boolean) => {
+    if (open) {
+      openCartDrawer();
+      return;
+    }
+    closeCartDrawer();
+    setCheckoutStep("cart");
+  };
+
   return (
-    <Dialog
-      onOpenChange={(open) => (open ? openCartDrawer() : closeCartDrawer())}
-      open={cartDrawerOpen}
-    >
+    <Dialog onOpenChange={handleOpenChange} open={cartDrawerOpen}>
       <DialogContent className="flex max-h-[90dvh] flex-col sm:max-w-md">
         <DialogHeader>
           <DialogTitle>

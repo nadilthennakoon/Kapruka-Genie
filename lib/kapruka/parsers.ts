@@ -186,6 +186,38 @@ export function parseDeliveryQuote(output: unknown): DeliveryQuote | null {
   };
 }
 
+/** Parse a list-delivery-cities tool result into a list of city names. */
+export function parseDeliveryCities(output: unknown): string[] {
+  const structured = extractStructured(output);
+
+  let list: unknown[] = [];
+  if (Array.isArray(structured)) {
+    list = structured;
+  } else if (structured && typeof structured === "object") {
+    const obj = structured as UnknownRecord;
+    const candidate = obj.cities ?? obj.results ?? obj.items ?? obj.data;
+    if (Array.isArray(candidate)) {
+      list = candidate;
+    }
+  }
+
+  const names = list
+    .map((item) => {
+      if (typeof item === "string") {
+        return item;
+      }
+      if (item && typeof item === "object") {
+        const obj = item as UnknownRecord;
+        return asString(obj.name ?? obj.city ?? obj.label);
+      }
+      return undefined;
+    })
+    .filter((name): name is string => Boolean(name && name.trim()));
+
+  // De-duplicate while preserving order.
+  return Array.from(new Set(names));
+}
+
 /** Parse a create-order tool result into an order result. */
 export function parseOrderResult(output: unknown): OrderResult | null {
   const structured = extractStructured(output);

@@ -17,11 +17,16 @@ import {
   PromptInputTextarea,
   PromptInputTools,
 } from "@/components/ai-elements/prompt-input";
-import {
-  Suggestion,
-  Suggestions,
-} from "@/components/ai-elements/suggestion";
 import { MessageRenderer } from "@/components/kapruka/message-renderer";
+import {
+  type ChipSelection,
+  QuickReplyChips,
+} from "@/components/kapruka/quick-reply-chips";
+import { detectLanguage } from "@/lib/i18n/detect-language";
+import {
+  advanceJourney,
+  journeyStartState,
+} from "@/lib/journeys/journey-engine";
 import { useCartStore } from "@/stores/use-cart-store";
 import { useShoppingStore } from "@/stores/use-shopping-store";
 import type { ShoppingState } from "@/lib/types/shopping";
@@ -45,15 +50,10 @@ import type { ShoppingState } from "@/lib/types/shopping";
  *    parent shell and read the cart store.
  */
 
-const STARTER_PROMPTS = [
-  "Need a gift",
-  "Show me flowers",
-  "Order a cake",
-  "Track my order",
-];
-
 export function GenieChat() {
   const { messages, sendMessage, status } = useChat();
+  const language = useShoppingStore((s) => s.language);
+  const journey = useShoppingStore((s) => s.journey);
 
   const buildShoppingState = useCallback((): Partial<ShoppingState> => {
     const shopping = useShoppingStore.getState();
@@ -75,6 +75,10 @@ export function GenieChat() {
       if (!trimmed) {
         return;
       }
+      // Detect and lock the session language from the first user message.
+      if (messages.length === 0) {
+        useShoppingStore.getState().setLanguage(detectLanguage(trimmed));
+      }
       sendMessage(
         { text: trimmed },
         {
@@ -85,7 +89,20 @@ export function GenieChat() {
         }
       );
     },
-    [sendMessage, buildShoppingState]
+    [messages.length, sendMessage, buildShoppingState]
+  );
+
+  const handleChipSelect = useCallback(
+    (selection: ChipSelection) => {
+      const { setJourney, journey: current } = useShoppingStore.getState();
+      if (selection.startJourney) {
+        setJourney(journeyStartState(selection.startJourney));
+      } else if (selection.field && selection.value !== undefined) {
+        setJourney(advanceJourney(current, selection.field, selection.value));
+      }
+      send(selection.message);
+    },
+    [send]
   );
 
   const handleSubmit = useCallback(
@@ -108,11 +125,12 @@ export function GenieChat() {
                 icon={<SparklesIcon className="size-8 text-primary" />}
                 title="Hi, I'm Kapruka Genie 🇱🇰"
               />
-              <Suggestions className="justify-center">
-                {STARTER_PROMPTS.map((prompt) => (
-                  <Suggestion key={prompt} onClick={send} suggestion={prompt} />
-                ))}
-              </Suggestions>
+              <QuickReplyChips
+                journey={journey}
+                language={language}
+                onSelect={handleChipSelect}
+                showStarters
+              />
             </div>
           ) : (
             messages.map((message) => (
@@ -122,6 +140,16 @@ export function GenieChat() {
         </ConversationContent>
         <ConversationScrollButton />
       </Conversation>
+
+      {!isEmpty && (
+        <div className="mx-auto w-full max-w-2xl">
+          <QuickReplyChips
+            journey={journey}
+            language={language}
+            onSelect={handleChipSelect}
+          />
+        </div>
+      )}
 
       <div className="mx-auto w-full max-w-2xl px-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
         <PromptInput className="rounded-2xl" onSubmit={handleSubmit}>

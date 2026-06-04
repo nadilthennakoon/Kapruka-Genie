@@ -2,136 +2,241 @@
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Separator } from "@/components/ui/separator";
+import { Spinner } from "@/components/ui/spinner";
+import { Textarea } from "@/components/ui/textarea";
 import { t } from "@/lib/i18n/labels";
-import type { Language } from "@/lib/types/shopping";
+import type { DeliveryQuote, Language, OrderResult } from "@/lib/types/shopping";
+import { cn } from "@/lib/utils";
 import { useCartStore } from "@/stores/use-cart-store";
 import { useShoppingStore } from "@/stores/use-shopping-store";
-import { useUIStore, type CheckoutStep } from "@/stores/use-ui-store";
+import { type CheckoutStep, useUIStore } from "@/stores/use-ui-store";
+import { CheckIcon } from "lucide-react";
 import { useState } from "react";
+import { DeliveryForm } from "./delivery-form";
+import { OrderSuccess } from "./order-success";
 
-const STEPS: CheckoutStep[] = ["delivery", "recipient", "payment"];
+const STEPS: { id: Exclude<CheckoutStep, "cart">; label: string }[] = [
+  { id: "delivery", label: "Delivery" },
+  { id: "recipient", label: "Recipient" },
+  { id: "payment", label: "Payment" },
+];
 
 type CheckoutStepperProps = {
   language: Language;
 };
 
 export function CheckoutStepper({ language }: CheckoutStepperProps) {
-  const { checkoutStep, setCheckoutStep } = useUIStore();
-  const { getTotal, items } = useCartStore();
+  const { checkoutStep, setCheckoutStep, closeCartDrawer } = useUIStore();
+  const { items, getTotal, clearCart } = useCartStore();
   const setShoppingField = useShoppingStore((s) => s.setShoppingField);
 
   const [city, setCity] = useState("");
   const [deliveryDate, setDeliveryDate] = useState("");
-  const [name, setName] = useState("");
-  const [phone, setPhone] = useState("");
-  const [address, setAddress] = useState("");
+  const [quote, setQuote] = useState<DeliveryQuote | null>(null);
+
+  const [recipientName, setRecipientName] = useState("");
+  const [recipientPhone, setRecipientPhone] = useState("");
+  const [recipientAddress, setRecipientAddress] = useState("");
+  const [senderName, setSenderName] = useState("");
   const [giftMessage, setGiftMessage] = useState("");
 
-  const stepIndex = STEPS.indexOf(checkoutStep);
+  const [placing, setPlacing] = useState(false);
+  const [orderError, setOrderError] = useState<string | null>(null);
+  const [order, setOrder] = useState<OrderResult | null>(null);
+
+  const stepIndex = STEPS.findIndex((s) => s.id === checkoutStep);
+  const subtotal = getTotal();
+  const deliveryFee = quote?.rate ?? 0;
+  const total = subtotal + deliveryFee;
+
+  const recipientComplete =
+    Boolean(recipientName) && Boolean(recipientPhone) && Boolean(recipientAddress);
 
   const goBack = () => {
+    setOrderError(null);
     if (checkoutStep === "delivery") {
       setCheckoutStep("cart");
       return;
     }
-    setCheckoutStep(STEPS[Math.max(0, stepIndex - 1)] ?? "cart");
+    setCheckoutStep(STEPS[Math.max(0, stepIndex - 1)]?.id ?? "cart");
   };
 
   const goNext = () => {
     if (checkoutStep === "delivery") {
-      if (!city || !deliveryDate) return;
+      // BLOCK: cannot continue without a validated delivery quote.
+      if (!quote) {
+        return;
+      }
       setShoppingField({ deliveryCity: city, deliveryDate });
       setCheckoutStep("recipient");
       return;
     }
     if (checkoutStep === "recipient") {
-      if (!name || !phone || !address) return;
-      setShoppingField({
-        recipient: `${name} · ${phone} · ${address}${giftMessage ? ` · ${giftMessage}` : ""}`,
-      });
+      if (!recipientComplete) {
+        return;
+      }
+      setShoppingField({ recipient: recipientName });
       setCheckoutStep("payment");
     }
   };
 
+  const placeOrder = async () => {
+    if (!quote || items.length === 0) {
+      return;
+    }
+    setPlacing(true);
+    setOrderError(null);
+    try {
+      const res = await fetch("/api/order", {
+        body: JSON.stringify({
+          items: items.map((item) => ({
+            productId: item.productId,
+            quantity: item.quantity,
+          })),
+          deliveryCity: city,
+          deliveryDate,
+          recipientName,
+          recipientPhone,
+          recipientAddress,
+          senderName: senderName || undefined,
+          giftMessage: giftMessage || undefined,
+        }),
+        headers: { "Content-Type": "application/json" },
+        method: "POST",
+      });
+      const data = (await res.json()) as {
+        ok: boolean;
+        order?: OrderResult;
+        error?: string;
+      };
+      if (data.ok && data.order) {
+        setOrder(data.order);
+        clearCart();
+      } else {
+        setOrderError(data.error ?? "We couldn't place your order. Please try again.");
+      }
+    } catch {
+      setOrderError("Something went wrong placing your order. Please try again.");
+    } finally {
+      setPlacing(false);
+    }
+  };
+
+  const finish = () => {
+    setCheckoutStep("cart");
+    closeCartDrawer();
+  };
+
+  // Order confirmed — show the success screen in place of the stepper.
+  if (order) {
+    return (
+      <div className="flex flex-1 flex-col gap-4 overflow-y-auto">
+        <OrderSuccess order={order} />
+        <Button className="mt-auto" onClick={finish} type="button" variant="outline">
+          Done
+        </Button>
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-1 flex-col gap-4 overflow-y-auto">
-      <div className="flex gap-2 text-xs">
-        {STEPS.map((step, i) => (
-          <span
-            className={
-              step === checkoutStep
-                ? "font-semibold text-primary"
-                : "text-muted-foreground"
-            }
-            key={step}
-          >
-            {i + 1}. {step}
-          </span>
-        ))}
-      </div>
+      <ol className="flex items-center gap-1 text-xs">
+        {STEPS.map((step, i) => {
+          const isDone = i < stepIndex;
+          const isActive = step.id === checkoutStep;
+          return (
+            <li className="flex flex-1 items-center gap-1" key={step.id}>
+              <span
+                className={cn(
+                  "flex size-5 shrink-0 items-center justify-center rounded-full border text-[10px]",
+                  isActive && "border-primary bg-primary text-primary-foreground",
+                  isDone && "border-primary bg-primary/15 text-primary"
+                )}
+              >
+                {isDone ? <CheckIcon className="size-3" /> : i + 1}
+              </span>
+              <span
+                className={cn(
+                  "truncate",
+                  isActive ? "font-medium text-foreground" : "text-muted-foreground"
+                )}
+              >
+                {step.label}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
 
       {checkoutStep === "delivery" && (
-        <div className="space-y-3">
-          <div>
-            <label className="text-sm font-medium" htmlFor="city">
-              Delivery city
-            </label>
-            <Input
-              id="city"
-              onChange={(e) => setCity(e.target.value)}
-              placeholder="Colombo"
-              value={city}
-            />
-          </div>
-          <div>
-            <label className="text-sm font-medium" htmlFor="date">
-              Delivery date
-            </label>
-            <Input
-              id="date"
-              onChange={(e) => setDeliveryDate(e.target.value)}
-              type="date"
-              value={deliveryDate}
-            />
-          </div>
-          <p className="text-muted-foreground text-xs">
-            Ask Genie to validate delivery with kapruka_check_delivery before
-            placing your order.
-          </p>
-        </div>
+        <DeliveryForm
+          city={city}
+          date={deliveryDate}
+          language={language}
+          onCityChange={setCity}
+          onDateChange={setDeliveryDate}
+          onQuoteChange={setQuote}
+          productId={items[0]?.productId}
+          quote={quote}
+        />
       )}
 
       {checkoutStep === "recipient" && (
         <div className="space-y-3">
-          <div>
-            <label className="text-sm font-medium" htmlFor="name">
+          <div className="space-y-1.5">
+            <label className="font-medium text-sm" htmlFor="recipient-name">
               Recipient name
             </label>
-            <Input id="name" onChange={(e) => setName(e.target.value)} value={name} />
-          </div>
-          <div>
-            <label className="text-sm font-medium" htmlFor="phone">
-              Phone
-            </label>
-            <Input id="phone" onChange={(e) => setPhone(e.target.value)} value={phone} />
-          </div>
-          <div>
-            <label className="text-sm font-medium" htmlFor="address">
-              Address
-            </label>
             <Input
-              id="address"
-              onChange={(e) => setAddress(e.target.value)}
-              value={address}
+              id="recipient-name"
+              onChange={(e) => setRecipientName(e.target.value)}
+              value={recipientName}
             />
           </div>
-          <div>
-            <label className="text-sm font-medium" htmlFor="gift">
-              Gift message (optional)
+          <div className="space-y-1.5">
+            <label className="font-medium text-sm" htmlFor="recipient-phone">
+              Recipient phone
             </label>
             <Input
-              id="gift"
+              id="recipient-phone"
+              inputMode="tel"
+              onChange={(e) => setRecipientPhone(e.target.value)}
+              placeholder="+94 7X XXX XXXX"
+              value={recipientPhone}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <label className="font-medium text-sm" htmlFor="recipient-address">
+              Delivery address
+            </label>
+            <Textarea
+              id="recipient-address"
+              onChange={(e) => setRecipientAddress(e.target.value)}
+              rows={2}
+              value={recipientAddress}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <label className="font-medium text-sm" htmlFor="sender-name">
+              Your name (sender)
+            </label>
+            <Input
+              id="sender-name"
+              onChange={(e) => setSenderName(e.target.value)}
+              value={senderName}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <label className="font-medium text-sm" htmlFor="gift-message">
+              Gift message (optional)
+            </label>
+            <Textarea
+              id="gift-message"
               onChange={(e) => setGiftMessage(e.target.value)}
+              placeholder="Happy birthday! With love…"
+              rows={2}
               value={giftMessage}
             />
           </div>
@@ -139,23 +244,66 @@ export function CheckoutStepper({ language }: CheckoutStepperProps) {
       )}
 
       {checkoutStep === "payment" && (
-        <div className="space-y-2 text-sm">
-          <p>
-            {items.length} item(s) — LKR {getTotal().toLocaleString()}
-          </p>
-          <p className="text-muted-foreground">
-            Tell Genie &quot;I&apos;m ready to checkout&quot; to create your order
-            and get a payment link.
-          </p>
+        <div className="space-y-3">
+          <div className="space-y-1.5 rounded-lg border p-3 text-sm">
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">
+                Subtotal ({items.length} item{items.length === 1 ? "" : "s"})
+              </span>
+              <span>LKR {subtotal.toLocaleString()}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">Delivery</span>
+              <span>LKR {deliveryFee.toLocaleString()}</span>
+            </div>
+            <Separator />
+            <div className="flex justify-between font-semibold">
+              <span>Total</span>
+              <span>LKR {total.toLocaleString()}</span>
+            </div>
+          </div>
+          <div className="space-y-0.5 text-muted-foreground text-xs">
+            <p>
+              Deliver to {recipientName} · {recipientPhone}
+            </p>
+            <p>
+              {city}
+              {deliveryDate ? ` · ${deliveryDate}` : ""}
+            </p>
+          </div>
+          {orderError && <p className="text-destructive text-sm">{orderError}</p>}
         </div>
       )}
 
-      <div className="mt-auto flex gap-2">
+      <div className="mt-auto flex gap-2 pt-2">
         <Button onClick={goBack} type="button" variant="outline">
           Back
         </Button>
-        {checkoutStep !== "payment" && (
-          <Button className="flex-1" onClick={goNext} type="button">
+        {checkoutStep === "payment" ? (
+          <Button
+            className="flex-1"
+            disabled={placing || items.length === 0}
+            onClick={placeOrder}
+            type="button"
+          >
+            {placing ? (
+              <>
+                <Spinner /> Placing order…
+              </>
+            ) : (
+              `Place order · LKR ${total.toLocaleString()}`
+            )}
+          </Button>
+        ) : (
+          <Button
+            className="flex-1"
+            disabled={
+              (checkoutStep === "delivery" && !quote) ||
+              (checkoutStep === "recipient" && !recipientComplete)
+            }
+            onClick={goNext}
+            type="button"
+          >
             {t(language, "checkout")}
           </Button>
         )}
