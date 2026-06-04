@@ -19,7 +19,7 @@ export function ProductCarousel({ products, language }: ProductCarouselProps) {
   if (products.length === 0) return null;
 
   return (
-    <Carousel className="w-full max-w-full">
+    <Carousel aria-label="Recommended products" className="w-full max-w-full">
       <CarouselContent>
         {products.map((product) => (
           <CarouselItem

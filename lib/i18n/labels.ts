@@ -11,7 +11,11 @@ type LabelKey =
   | "trackOrder"
   | "needGift"
   | "showFlowers"
-  | "proceedCheckout";
+  | "proceedCheckout"
+  | "errorTitle"
+  | "errorBody"
+  | "tryAgain"
+  | "dismiss";
 
 const labels: Record<Language, Record<LabelKey, string>> = {
   english: {
@@ -26,6 +30,11 @@ const labels: Record<Language, Record<LabelKey, string>> = {
     needGift: "Need a gift",
     showFlowers: "Show me flowers",
     proceedCheckout: "Proceed to checkout",
+    errorTitle: "Something went wrong",
+    errorBody:
+      "I couldn't reach the Kapruka store just now — this can happen with a busy connection. Please try again in a moment.",
+    tryAgain: "Try again",
+    dismiss: "Dismiss",
   },
   sinhala: {
     appTitle: "Kapruka Genie",
@@ -39,6 +48,11 @@ const labels: Record<Language, Record<LabelKey, string>> = {
     needGift: "ත්‍යාගයක් අවශ්‍යයි",
     showFlowers: "මල් පෙන්වන්න",
     proceedCheckout: "ගෙවීමට ඉදිරියට",
+    errorTitle: "යමක් වැරදිලා",
+    errorBody:
+      "මට මේ මොහොතේ Kapruka වෙළඳසැලට සම්බන්ධ විය නොහැකි විය. කරුණාකර මොහොතකින් නැවත උත්සාහ කරන්න.",
+    tryAgain: "නැවත උත්සාහ කරන්න",
+    dismiss: "ඉවත් කරන්න",
   },
   tanglish: {
     appTitle: "Kapruka Genie",
@@ -52,6 +66,11 @@ const labels: Record<Language, Record<LabelKey, string>> = {
     needGift: "Gift ekak one",
     showFlowers: "Mal pennanna",
     proceedCheckout: "Checkout ekata yanna",
+    errorTitle: "Mokak hari weradila",
+    errorBody:
+      "Kapruka store ekata mata dan connect wenna bæ una. Poddak passe ayet try karanna.",
+    tryAgain: "Ayet try karanna",
+    dismiss: "Dismiss",
   },
 };
 

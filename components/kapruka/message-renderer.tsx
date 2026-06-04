@@ -45,6 +45,40 @@ function toolLabel(name: string): string {
   return TOOL_LABELS[name] ?? "Working";
 }
 
+const PRODUCT_TOOLS = new Set([
+  "kapruka_search_products",
+  "kapruka_get_product",
+]);
+
+function ProductCardSkeleton() {
+  return (
+    <div className="flex w-full max-w-sm flex-col overflow-hidden rounded-xl border bg-card">
+      <div className="aspect-[4/3] w-full animate-pulse bg-muted" />
+      <div className="space-y-2 p-4">
+        <div className="h-4 w-3/4 animate-pulse rounded bg-muted" />
+        <div className="h-3 w-full animate-pulse rounded bg-muted" />
+        <div className="h-4 w-1/3 animate-pulse rounded bg-muted" />
+        <div className="mt-3 h-8 w-full animate-pulse rounded bg-muted" />
+      </div>
+    </div>
+  );
+}
+
+function ProductLoadingSkeleton({ label }: { label: string }) {
+  return (
+    <div className="space-y-2">
+      <Shimmer className="text-sm">{`${label}…`}</Shimmer>
+      <div className="flex gap-3 overflow-hidden">
+        {[0, 1, 2].map((i) => (
+          <div className="shrink-0 basis-full sm:basis-1/2 lg:basis-1/3" key={i}>
+            <ProductCardSkeleton />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 const toolRenderers: Partial<
   Record<KaprukaToolName, (part: ToolPart, ctx: ToolRendererContext) => ReactNode>
 > = {
@@ -100,6 +134,11 @@ function ToolPartView({ part }: { part: ToolPart }) {
         {`${toolLabel(name)} — done.`}
       </p>
     );
+  }
+
+  // Loading: show product skeletons for catalog tools, a shimmer label otherwise.
+  if (PRODUCT_TOOLS.has(name)) {
+    return <ProductLoadingSkeleton label={toolLabel(name)} />;
   }
 
   return <Shimmer className="text-sm">{`${toolLabel(name)}…`}</Shimmer>;

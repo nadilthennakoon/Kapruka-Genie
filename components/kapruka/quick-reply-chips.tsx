@@ -60,7 +60,10 @@ export function QuickReplyChips({
 }: QuickReplyChipsProps) {
   if (showStarters) {
     return (
-      <Suggestions className={cn("px-4 pb-2", className)}>
+      <Suggestions
+        aria-label="Suggested ways to start"
+        className={cn("px-4 pb-2", className)}
+      >
         {STARTERS.map((starter) => {
           const label = t(language, starter.key);
           return (
@@ -83,7 +86,10 @@ export function QuickReplyChips({
   }
 
   return (
-    <Suggestions className={cn("px-4 pb-2", className)}>
+    <Suggestions
+      aria-label="Quick replies"
+      className={cn("px-4 pb-2", className)}
+    >
       {chips.map((chip) => (
         <Suggestion
           key={`${chip.field}:${chip.value}`}

@@ -1,14 +1,16 @@
 "use client";
 
 import { useChat } from "@ai-sdk/react";
-import { SparklesIcon } from "lucide-react";
-import { useCallback } from "react";
+import { AlertTriangleIcon, SparklesIcon } from "lucide-react";
+import { useCallback, useState } from "react";
 import {
   Conversation,
   ConversationContent,
   ConversationEmptyState,
   ConversationScrollButton,
 } from "@/components/ai-elements/conversation";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import {
   PromptInput,
   PromptInputFooter,
@@ -23,6 +25,7 @@ import {
   QuickReplyChips,
 } from "@/components/kapruka/quick-reply-chips";
 import { detectLanguage } from "@/lib/i18n/detect-language";
+import { t } from "@/lib/i18n/labels";
 import {
   advanceJourney,
   journeyStartState,
@@ -51,9 +54,15 @@ import type { ShoppingState } from "@/lib/types/shopping";
  */
 
 export function GenieChat() {
-  const { messages, sendMessage, status } = useChat();
+  const { messages, sendMessage, status, error, regenerate } = useChat();
   const language = useShoppingStore((s) => s.language);
   const journey = useShoppingStore((s) => s.journey);
+  // Stream-level failures (MCP down, rate limit, network) surface here. Tool
+  // result errors are handled inline by MessageRenderer. We track the dismissed
+  // error message so a brand-new failure re-surfaces the banner.
+  const [dismissedError, setDismissedError] = useState<string | null>(null);
+  const errorKey = error ? (error.message || "error") : null;
+  const showError = errorKey !== null && errorKey !== dismissedError;
 
   const buildShoppingState = useCallback((): Partial<ShoppingState> => {
     const shopping = useShoppingStore.getState();
@@ -140,6 +149,37 @@ export function GenieChat() {
         </ConversationContent>
         <ConversationScrollButton />
       </Conversation>
+
+      {showError && (
+        <div className="mx-auto w-full max-w-2xl px-4 pb-2">
+          <Alert role="alert" variant="destructive">
+            <AlertTriangleIcon />
+            <AlertTitle>{t(language, "errorTitle")}</AlertTitle>
+            <AlertDescription>{t(language, "errorBody")}</AlertDescription>
+            <div className="col-start-2 mt-2 flex gap-2">
+              <Button
+                onClick={() => {
+                  setDismissedError(null);
+                  regenerate();
+                }}
+                size="sm"
+                type="button"
+                variant="outline"
+              >
+                {t(language, "tryAgain")}
+              </Button>
+              <Button
+                onClick={() => setDismissedError(errorKey)}
+                size="sm"
+                type="button"
+                variant="ghost"
+              >
+                {t(language, "dismiss")}
+              </Button>
+            </div>
+          </Alert>
+        </div>
+      )}
 
       {!isEmpty && (
         <div className="mx-auto w-full max-w-2xl">
