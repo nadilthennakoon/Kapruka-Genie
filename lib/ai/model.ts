@@ -8,7 +8,7 @@ const project = process.env.GOOGLE_VERTEX_PROJECT;
 const location = process.env.GOOGLE_VERTEX_LOCATION ?? "us-central1";
 
 export const GENIE_MODEL_ID =
-  process.env.GOOGLE_VERTEX_MODEL ?? "gemini-2.0-flash";
+  process.env.GOOGLE_VERTEX_MODEL ?? "gemini-2.5-flash";
 
 let vertexProvider: ReturnType<typeof createVertex> | null = null;
 

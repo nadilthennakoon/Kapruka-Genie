@@ -9,7 +9,7 @@ import {
   MessageResponse,
 } from "@/components/ai-elements/message";
 import { Shimmer } from "@/components/ai-elements/shimmer";
-import type { KaprukaToolName } from "@/lib/ai/tool-schemas";
+import type { KaprukaToolName } from "@/lib/ai/tool-names";
 import {
   parseDeliveryQuote,
   parseOrderResult,

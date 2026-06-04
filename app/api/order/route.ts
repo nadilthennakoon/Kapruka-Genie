@@ -77,17 +77,27 @@ export async function POST(req: Request) {
 
   try {
     const output = await callKaprukaTool("kapruka_create_order", {
-      items: items.map((item) => ({
-        productId: item.productId,
-        quantity: item.quantity,
-      })),
-      deliveryCity,
-      deliveryDate,
-      recipientName,
-      recipientPhone,
-      recipientAddress,
-      senderName: body.senderName,
-      giftMessage: body.giftMessage,
+      params: {
+        cart: items.map((item) => ({
+          product_id: item.productId,
+          quantity: item.quantity,
+        })),
+        recipient: {
+          name: recipientName,
+          phone: recipientPhone,
+        },
+        delivery: {
+          address: recipientAddress,
+          city: deliveryCity,
+          date: deliveryDate,
+        },
+        sender: body.senderName
+          ? { name: body.senderName }
+          : { name: recipientName, anonymous: true },
+        gift_message: body.giftMessage || undefined,
+        currency: "LKR",
+        response_format: "json",
+      },
     });
 
     if (isToolError(output)) {

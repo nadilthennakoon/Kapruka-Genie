@@ -62,15 +62,40 @@ export function extractText(output: unknown): string {
   return "";
 }
 
+/**
+ * Unwrap a Kapruka payload envelope.
+ *
+ * The Kapruka MCP server returns `structuredContent` as `{ result: "<string>" }`
+ * where the string is either markdown (default) or a JSON document (when the
+ * tool was called with `response_format: "json"`). Unwrap the `result` string
+ * and JSON-parse it when possible; otherwise return the value unchanged so the
+ * text / regex fallbacks downstream still apply.
+ */
+function unwrapResult(value: unknown): unknown {
+  if (typeof value === "string") {
+    return tryParseJSON(value) ?? value;
+  }
+  if (value && typeof value === "object") {
+    const obj = value as UnknownRecord;
+    if (typeof obj.result === "string") {
+      const parsed = tryParseJSON(obj.result);
+      if (parsed !== null) {
+        return parsed;
+      }
+    }
+  }
+  return value;
+}
+
 /** Pull the most "structured" representation we can from a tool result. */
 export function extractStructured(output: unknown): unknown {
   if (output && typeof output === "object") {
     const obj = output as UnknownRecord;
     if (obj.structuredContent !== undefined) {
-      return obj.structuredContent;
+      return unwrapResult(obj.structuredContent);
     }
     if (obj.toolResult !== undefined) {
-      return obj.toolResult;
+      return unwrapResult(obj.toolResult);
     }
   }
   // Fall back to JSON embedded in the text content.
@@ -120,19 +145,56 @@ function asString(value: unknown): string | undefined {
   return undefined;
 }
 
-function coerceProduct(raw: UnknownRecord, index: number): Product {
-  const price = asNumber(raw.price ?? raw.amount ?? raw.cost) ?? 0;
+/**
+ * Read a price that may be a flat number (`price`/`amount`/`cost`) or the
+ * Kapruka nested shape (`price: { amount, currency }`).
+ */
+function readPrice(raw: UnknownRecord): { amount: number; currency?: string } {
+  const price = raw.price;
+  if (price && typeof price === "object") {
+    const p = price as UnknownRecord;
+    return {
+      amount: asNumber(p.amount ?? p.value) ?? 0,
+      currency: asString(p.currency),
+    };
+  }
   return {
-    id:
-      asString(raw.id ?? raw.productId ?? raw.sku) ?? `product-${index}`,
+    amount: asNumber(raw.price ?? raw.amount ?? raw.cost) ?? 0,
+    currency: asString(raw.currency),
+  };
+}
+
+/** First usable image URL from a Kapruka product's `images` array, if any. */
+function firstImage(value: unknown): string | undefined {
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const url = asString(item);
+      if (url) {
+        return url;
+      }
+    }
+  }
+  return undefined;
+}
+
+function coerceProduct(raw: UnknownRecord, index: number): Product {
+  const { amount, currency } = readPrice(raw);
+  const inStock =
+    typeof raw.inStock === "boolean"
+      ? raw.inStock
+      : typeof raw.in_stock === "boolean"
+        ? raw.in_stock
+        : raw.availability !== "out_of_stock";
+  return {
+    id: asString(raw.id ?? raw.productId ?? raw.product_id ?? raw.sku) ??
+      `product-${index}`,
     name: asString(raw.name ?? raw.title) ?? "Unnamed product",
-    price,
-    currency: asString(raw.currency) ?? "LKR",
-    imageUrl: asString(raw.imageUrl ?? raw.image ?? raw.thumbnail),
-    inStock:
-      typeof raw.inStock === "boolean"
-        ? raw.inStock
-        : raw.availability !== "out_of_stock",
+    price: amount,
+    currency: currency ?? asString(raw.currency) ?? "LKR",
+    imageUrl:
+      asString(raw.imageUrl ?? raw.image ?? raw.image_url ?? raw.thumbnail) ??
+      firstImage(raw.images),
+    inStock,
     url: asString(raw.url ?? raw.link),
     reason: asString(raw.reason ?? raw.recommendation),
     deliveryInfo: asString(raw.deliveryInfo ?? raw.delivery),
@@ -207,12 +269,21 @@ export function parseDeliveryQuote(
     return null;
   }
 
+  // The Kapruka server reports feasibility via `available`; treat an explicit
+  // `false` as "no quote" so callers surface the unavailable-delivery message.
+  if (obj.available === false) {
+    return null;
+  }
+
   return {
     city,
-    date: asString(obj.date ?? obj.deliveryDate) ?? "",
+    date:
+      asString(obj.date ?? obj.deliveryDate ?? obj.checked_date) ?? "",
     rate: asNumber(obj.rate ?? obj.fee ?? obj.charge) ?? 0,
     currency: asString(obj.currency) ?? "LKR",
-    perishableWarning: asString(obj.perishableWarning ?? obj.warning),
+    perishableWarning: asString(
+      obj.perishableWarning ?? obj.perishable_warning ?? obj.warning
+    ),
   };
 }
 
@@ -261,9 +332,15 @@ export function parseOrderResult(
   if (structured && typeof structured === "object") {
     const obj = structured as UnknownRecord;
     const orderNumber = asString(
-      obj.orderNumber ?? obj.orderId ?? obj.order_no ?? obj.reference
+      obj.orderNumber ??
+        obj.orderId ??
+        obj.order_ref ??
+        obj.order_no ??
+        obj.reference
     );
-    const paymentUrl = asString(obj.paymentUrl ?? obj.payment_url ?? obj.url);
+    const paymentUrl = asString(
+      obj.paymentUrl ?? obj.checkout_url ?? obj.payment_url ?? obj.url
+    );
     if (orderNumber || paymentUrl) {
       return {
         orderNumber: orderNumber ?? "",
@@ -304,22 +381,24 @@ export function parseOrderTimeline(
   }
   const obj = structured as UnknownRecord;
   const orderNumber =
-    asString(obj.orderNumber ?? obj.orderId ?? obj.reference) ?? "";
-  const currentStatus = asString(obj.status ?? obj.currentStatus) ?? "";
+    asString(obj.orderNumber ?? obj.orderId ?? obj.order_number ?? obj.reference) ??
+    "";
+  const currentStatus =
+    asString(obj.status ?? obj.currentStatus ?? obj.status_display) ?? "";
 
   let steps: OrderTimelineStep[] = [];
-  const rawSteps = obj.steps ?? obj.timeline ?? obj.history;
+  const rawSteps = obj.steps ?? obj.timeline ?? obj.history ?? obj.progress;
   if (Array.isArray(rawSteps)) {
     steps = rawSteps
       .filter((s): s is UnknownRecord => !!s && typeof s === "object")
       .map((s) => ({
-        status: asString(s.status ?? s.code) ?? "",
-        label: asString(s.label ?? s.name ?? s.status) ?? "",
+        status: asString(s.status ?? s.code ?? s.step) ?? "",
+        label: asString(s.label ?? s.name ?? s.status ?? s.step) ?? "",
         date: asString(s.date ?? s.timestamp),
         completed:
           typeof s.completed === "boolean"
             ? s.completed
-            : Boolean(s.done ?? s.complete),
+            : Boolean(s.done ?? s.complete ?? s.timestamp),
       }));
   }
 

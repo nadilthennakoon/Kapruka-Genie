@@ -29,7 +29,11 @@ export async function GET(req: Request) {
 
   try {
     const output = await callKaprukaTool("kapruka_list_delivery_cities", {
-      query: query || undefined,
+      params: {
+        query: query || undefined,
+        limit: 25,
+        response_format: "json",
+      },
     });
     if (isToolError(output)) {
       logger.warn(SCOPE, "list_delivery_cities returned a tool error", {
@@ -84,9 +88,12 @@ export async function POST(req: Request) {
 
   try {
     const output = await callKaprukaTool("kapruka_check_delivery", {
-      city: body.city,
-      date: body.date || undefined,
-      productId: body.productId || undefined,
+      params: {
+        city: body.city,
+        delivery_date: body.date || undefined,
+        product_id: body.productId || undefined,
+        response_format: "json",
+      },
     });
 
     if (isToolError(output)) {

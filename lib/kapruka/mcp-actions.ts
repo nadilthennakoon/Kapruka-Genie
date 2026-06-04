@@ -1,5 +1,5 @@
 import { loadKaprukaTools } from "@/lib/ai/mcp-client";
-import type { KaprukaToolName } from "@/lib/ai/tool-schemas";
+import type { KaprukaToolName } from "@/lib/ai/tool-names";
 import { logger } from "@/lib/logger";
 
 const SCOPE = "mcp-actions";

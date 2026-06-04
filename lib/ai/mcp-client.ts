@@ -1,5 +1,4 @@
 import { createMCPClient, type MCPClient } from "@ai-sdk/mcp";
-import { kaprukaToolSchemas } from "@/lib/ai/tool-schemas";
 import { logger } from "@/lib/logger";
 
 const SCOPE = "mcp-client";
@@ -33,13 +32,20 @@ export async function createKaprukaMCPClient(): Promise<MCPClient> {
 }
 
 /**
- * Convenience helper: open a client and load the typed Kapruka tool set.
+ * Convenience helper: open a client and load the Kapruka tool set.
  * Returns both so the route can close the client when streaming finishes.
+ *
+ * We use *schema discovery* (no `schemas` argument): the AI SDK adopts the
+ * server's advertised input schemas verbatim. This is essential because every
+ * Kapruka tool wraps its arguments in a top-level `params` object — a shape a
+ * hand-written override previously got wrong, causing the server to reject
+ * calls with `Field required ... params`. The server only exposes 7 tools, so
+ * loading all of them is cheap.
  */
 export async function loadKaprukaTools() {
   const mcpClient = await createKaprukaMCPClient();
   try {
-    const tools = await mcpClient.tools({ schemas: kaprukaToolSchemas });
+    const tools = await mcpClient.tools();
     return { mcpClient, tools };
   } catch (error) {
     logger.error(SCOPE, "Failed to load Kapruka MCP tools", { error });

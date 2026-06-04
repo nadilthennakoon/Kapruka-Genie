@@ -10,7 +10,9 @@ chat backend (`app/api/chat/route.ts`).
 - [ ] `streamText` is the entry point for the conversational shopping concierge.
       It is wired with the Vertex Gemini model (`lib/ai/model.ts`), the Kapruka
       system prompt (`lib/ai/system-prompt.ts`), and the MCP tool set
-      (`lib/ai/mcp-client.ts` + `lib/ai/tool-schemas.ts`).
+      (`lib/ai/mcp-client.ts`, loaded via schema discovery so the server's
+      advertised input schemas — including the `params` wrapper — are used
+      verbatim).
 - [ ] Multi-step tool chains (search → get_product → check_delivery) are enabled
       via `stopWhen: stepCountIs(8)`.
 - [ ] `convertToModelMessages` converts the `UIMessage[]` from the client into
