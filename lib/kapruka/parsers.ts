@@ -1,0 +1,259 @@
+import type {
+  DeliveryQuote,
+  OrderResult,
+  OrderTimeline,
+  OrderTimelineStep,
+  Product,
+} from "@/lib/types/shopping";
+
+/**
+ * Parsers that normalize Kapruka MCP tool output into typed domain objects.
+ *
+ * MCP tools may return JSON in `structuredContent`, JSON-as-text, or markdown.
+ * These parsers are defensive: they try structured data first, then JSON in
+ * text, then fall back to regex extraction. The UI should ONLY ever receive the
+ * typed shapes produced here — never raw MCP output.
+ */
+
+type UnknownRecord = Record<string, unknown>;
+
+/** Extract the concatenated plain-text content from an MCP CallToolResult. */
+export function extractText(output: unknown): string {
+  if (output == null) {
+    return "";
+  }
+  if (typeof output === "string") {
+    return output;
+  }
+  if (typeof output === "object") {
+    const obj = output as UnknownRecord;
+    // MCP CallToolResult: { content: [{ type: 'text', text }, ...] }
+    if (Array.isArray(obj.content)) {
+      return obj.content
+        .map((part) => {
+          if (part && typeof part === "object" && "text" in part) {
+            return String((part as UnknownRecord).text ?? "");
+          }
+          return "";
+        })
+        .join("\n")
+        .trim();
+    }
+    if (typeof obj.text === "string") {
+      return obj.text;
+    }
+  }
+  return "";
+}
+
+/** Pull the most "structured" representation we can from a tool result. */
+export function extractStructured(output: unknown): unknown {
+  if (output && typeof output === "object") {
+    const obj = output as UnknownRecord;
+    if (obj.structuredContent !== undefined) {
+      return obj.structuredContent;
+    }
+    if (obj.toolResult !== undefined) {
+      return obj.toolResult;
+    }
+  }
+  // Fall back to JSON embedded in the text content.
+  const text = extractText(output);
+  return tryParseJSON(text) ?? output;
+}
+
+export function tryParseJSON(text: string): unknown {
+  if (!text) {
+    return null;
+  }
+  try {
+    return JSON.parse(text);
+  } catch {
+    // Try to locate a JSON object/array inside surrounding prose.
+    const match = text.match(/(\{[\s\S]*\}|\[[\s\S]*\])/);
+    if (match) {
+      try {
+        return JSON.parse(match[0]);
+      } catch {
+        return null;
+      }
+    }
+    return null;
+  }
+}
+
+function asNumber(value: unknown): number | undefined {
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return value;
+  }
+  if (typeof value === "string") {
+    const cleaned = value.replace(/[^\d.]/g, "");
+    const n = Number.parseFloat(cleaned);
+    return Number.isFinite(n) ? n : undefined;
+  }
+  return undefined;
+}
+
+function asString(value: unknown): string | undefined {
+  if (typeof value === "string") {
+    return value;
+  }
+  if (typeof value === "number") {
+    return String(value);
+  }
+  return undefined;
+}
+
+function coerceProduct(raw: UnknownRecord, index: number): Product {
+  const price = asNumber(raw.price ?? raw.amount ?? raw.cost) ?? 0;
+  return {
+    id:
+      asString(raw.id ?? raw.productId ?? raw.sku) ?? `product-${index}`,
+    name: asString(raw.name ?? raw.title) ?? "Unnamed product",
+    price,
+    currency: asString(raw.currency) ?? "LKR",
+    imageUrl: asString(raw.imageUrl ?? raw.image ?? raw.thumbnail),
+    inStock:
+      typeof raw.inStock === "boolean"
+        ? raw.inStock
+        : raw.availability !== "out_of_stock",
+    url: asString(raw.url ?? raw.link),
+    reason: asString(raw.reason ?? raw.recommendation),
+    deliveryInfo: asString(raw.deliveryInfo ?? raw.delivery),
+  };
+}
+
+/** Parse a search-products tool result into a list of products. */
+export function parseSearchResults(output: unknown): Product[] {
+  const structured = extractStructured(output);
+
+  let list: unknown[] = [];
+  if (Array.isArray(structured)) {
+    list = structured;
+  } else if (structured && typeof structured === "object") {
+    const obj = structured as UnknownRecord;
+    const candidate = obj.products ?? obj.results ?? obj.items ?? obj.data;
+    if (Array.isArray(candidate)) {
+      list = candidate;
+    }
+  }
+
+  return list
+    .filter((item): item is UnknownRecord => !!item && typeof item === "object")
+    .map((item, i) => coerceProduct(item, i));
+}
+
+/** Parse a single-product tool result. */
+export function parseProduct(output: unknown): Product | null {
+  const structured = extractStructured(output);
+  if (Array.isArray(structured)) {
+    const first = structured[0];
+    return first && typeof first === "object"
+      ? coerceProduct(first as UnknownRecord, 0)
+      : null;
+  }
+  if (structured && typeof structured === "object") {
+    const obj = structured as UnknownRecord;
+    const candidate = (obj.product ?? obj.data ?? obj) as UnknownRecord;
+    return coerceProduct(candidate, 0);
+  }
+  return null;
+}
+
+/** Parse a delivery-check tool result into a delivery quote. */
+export function parseDeliveryQuote(output: unknown): DeliveryQuote | null {
+  const structured = extractStructured(output);
+  if (!structured || typeof structured !== "object") {
+    return null;
+  }
+  const obj = (
+    "delivery" in (structured as UnknownRecord)
+      ? (structured as UnknownRecord).delivery
+      : structured
+  ) as UnknownRecord;
+
+  const city = asString(obj.city ?? obj.destination);
+  if (!city) {
+    return null;
+  }
+
+  return {
+    city,
+    date: asString(obj.date ?? obj.deliveryDate) ?? "",
+    rate: asNumber(obj.rate ?? obj.fee ?? obj.charge) ?? 0,
+    currency: asString(obj.currency) ?? "LKR",
+    perishableWarning: asString(obj.perishableWarning ?? obj.warning),
+  };
+}
+
+/** Parse a create-order tool result into an order result. */
+export function parseOrderResult(output: unknown): OrderResult | null {
+  const structured = extractStructured(output);
+  if (structured && typeof structured === "object") {
+    const obj = structured as UnknownRecord;
+    const orderNumber = asString(
+      obj.orderNumber ?? obj.orderId ?? obj.order_no ?? obj.reference
+    );
+    const paymentUrl = asString(obj.paymentUrl ?? obj.payment_url ?? obj.url);
+    if (orderNumber || paymentUrl) {
+      return {
+        orderNumber: orderNumber ?? "",
+        paymentUrl: paymentUrl ?? "",
+      };
+    }
+  }
+
+  // Regex fallback over text.
+  const text = extractText(output);
+  const orderMatch = text.match(/\b([A-Z]{2}\d{4,})\b/);
+  const urlMatch = text.match(/https?:\/\/\S+/);
+  if (orderMatch || urlMatch) {
+    return {
+      orderNumber: orderMatch?.[1] ?? "",
+      paymentUrl: urlMatch?.[0] ?? "",
+    };
+  }
+  return null;
+}
+
+/** Parse a track-order tool result into a human-friendly timeline. */
+export function parseOrderTimeline(output: unknown): OrderTimeline | null {
+  const structured = extractStructured(output);
+  if (!structured || typeof structured !== "object") {
+    return null;
+  }
+  const obj = structured as UnknownRecord;
+  const orderNumber =
+    asString(obj.orderNumber ?? obj.orderId ?? obj.reference) ?? "";
+  const currentStatus = asString(obj.status ?? obj.currentStatus) ?? "";
+
+  let steps: OrderTimelineStep[] = [];
+  const rawSteps = obj.steps ?? obj.timeline ?? obj.history;
+  if (Array.isArray(rawSteps)) {
+    steps = rawSteps
+      .filter((s): s is UnknownRecord => !!s && typeof s === "object")
+      .map((s) => ({
+        status: asString(s.status ?? s.code) ?? "",
+        label: asString(s.label ?? s.name ?? s.status) ?? "",
+        date: asString(s.date ?? s.timestamp),
+        completed:
+          typeof s.completed === "boolean"
+            ? s.completed
+            : Boolean(s.done ?? s.complete),
+      }));
+  }
+
+  if (!orderNumber && steps.length === 0 && !currentStatus) {
+    return null;
+  }
+
+  return { orderNumber, currentStatus, steps };
+}
+
+/** Detect whether an MCP tool result represents an error. */
+export function isToolError(output: unknown): boolean {
+  if (output && typeof output === "object") {
+    return Boolean((output as UnknownRecord).isError);
+  }
+  return false;
+}
