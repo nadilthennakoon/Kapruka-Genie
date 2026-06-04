@@ -1,45 +1,75 @@
 "use client";
 
-import {
-  defaultShoppingState,
-  type JourneyState,
-  type Language,
-  type ShoppingState,
-} from "@/lib/types/shopping";
+import { nanoid } from "nanoid";
 import { create } from "zustand";
+import { persist } from "zustand/middleware";
+import type {
+  JourneyState,
+  JourneyType,
+  Language,
+} from "@/lib/types/shopping";
 
-interface ShoppingStore extends ShoppingState {
+const emptyJourney: JourneyState = {
+  type: null,
+  step: 0,
+  fields: {},
+  missingFields: [],
+};
+
+interface ShoppingStoreState {
+  /** Stable per-browser session id, also used as the Vercel KV key. */
+  sessionId: string;
+  language: Language;
+  journey: JourneyState;
+  recipient?: string;
+  budget?: number;
+  deliveryCity?: string;
+  deliveryDate?: string;
+
   setLanguage: (language: Language) => void;
-  setJourney: (journey: JourneyState | null) => void;
-  updateJourneyFields: (fields: Record<string, string | number>) => void;
-  setSessionId: (sessionId: string) => void;
-  mergeState: (partial: Partial<ShoppingState>) => void;
-  getShoppingState: () => ShoppingState;
-  reset: () => void;
+  startJourney: (type: JourneyType) => void;
+  setJourneyField: (key: string, value: string | number) => void;
+  setJourney: (journey: Partial<JourneyState>) => void;
+  resetJourney: () => void;
+  setShoppingField: (
+    field: Partial<
+      Pick<
+        ShoppingStoreState,
+        "recipient" | "budget" | "deliveryCity" | "deliveryDate"
+      >
+    >
+  ) => void;
 }
 
-export const useShoppingStore = create<ShoppingStore>((set, get) => ({
-  ...defaultShoppingState(),
-  setLanguage: (language) => set({ language }),
-  setJourney: (journey) => set({ journey }),
-  updateJourneyFields: (fields) =>
-    set((state) => ({
-      journey: state.journey
-        ? {
+export const useShoppingStore = create<ShoppingStoreState>()(
+  persist(
+    (set) => ({
+      sessionId: nanoid(),
+      language: "english",
+      journey: emptyJourney,
+
+      setLanguage: (language) => set({ language }),
+
+      startJourney: (type) =>
+        set({ journey: { ...emptyJourney, type, step: 1 } }),
+
+      setJourneyField: (key, value) =>
+        set((state) => ({
+          journey: {
             ...state.journey,
-            fields: { ...state.journey.fields, ...fields },
-            missingFields: state.journey.missingFields.filter(
-              (f) => !(f in fields)
-            ),
-          }
-        : null,
-    })),
-  setSessionId: (sessionId) => set({ sessionId }),
-  mergeState: (partial) => set((state) => ({ ...state, ...partial })),
-  getShoppingState: () => {
-    const { language, journey, recipient, budget, deliveryQuote, sessionId } =
-      get();
-    return { language, journey, recipient, budget, deliveryQuote, sessionId };
-  },
-  reset: () => set(defaultShoppingState()),
-}));
+            fields: { ...state.journey.fields, [key]: value },
+          },
+        })),
+
+      setJourney: (journey) =>
+        set((state) => ({ journey: { ...state.journey, ...journey } })),
+
+      resetJourney: () => set({ journey: emptyJourney }),
+
+      setShoppingField: (field) => set(field),
+    }),
+    {
+      name: "kapruka-genie-shopping",
+    }
+  )
+);

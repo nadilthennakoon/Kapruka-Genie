@@ -1,34 +1,37 @@
 "use client";
 
-import type { CartItem, Product } from "@/lib/types/shopping";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import type { CartItem, Product } from "@/lib/types/shopping";
 
-interface CartStore {
+interface CartState {
   items: CartItem[];
   addItem: (product: Product, quantity?: number) => void;
   removeItem: (productId: string) => void;
   updateQuantity: (productId: string, quantity: number) => void;
   clearCart: () => void;
+  /** Total item count (sum of quantities). */
+  getCount: () => number;
+  /** Total price across all line items (uses each item's product price). */
   getTotal: () => number;
-  getItemCount: () => number;
 }
 
-export const useCartStore = create<CartStore>()(
+export const useCartStore = create<CartState>()(
   persist(
     (set, get) => ({
       items: [],
-      addItem: (product, quantity = 1) => {
+
+      addItem: (product, quantity = 1) =>
         set((state) => {
           const existing = state.items.find(
-            (i) => i.productId === product.id
+            (item) => item.productId === product.id
           );
           if (existing) {
             return {
-              items: state.items.map((i) =>
-                i.productId === product.id
-                  ? { ...i, quantity: i.quantity + quantity, product }
-                  : i
+              items: state.items.map((item) =>
+                item.productId === product.id
+                  ? { ...item, quantity: item.quantity + quantity, product }
+                  : item
               ),
             };
           }
@@ -38,32 +41,40 @@ export const useCartStore = create<CartStore>()(
               { productId: product.id, quantity, product },
             ],
           };
-        });
-      },
+        }),
+
       removeItem: (productId) =>
         set((state) => ({
-          items: state.items.filter((i) => i.productId !== productId),
+          items: state.items.filter((item) => item.productId !== productId),
         })),
-      updateQuantity: (productId, quantity) => {
-        if (quantity <= 0) {
-          get().removeItem(productId);
-          return;
-        }
-        set((state) => ({
-          items: state.items.map((i) =>
-            i.productId === productId ? { ...i, quantity } : i
-          ),
-        }));
-      },
+
+      updateQuantity: (productId, quantity) =>
+        set((state) => {
+          if (quantity <= 0) {
+            return {
+              items: state.items.filter((item) => item.productId !== productId),
+            };
+          }
+          return {
+            items: state.items.map((item) =>
+              item.productId === productId ? { ...item, quantity } : item
+            ),
+          };
+        }),
+
       clearCart: () => set({ items: [] }),
+
+      getCount: () =>
+        get().items.reduce((sum, item) => sum + item.quantity, 0),
+
       getTotal: () =>
         get().items.reduce(
-          (sum, i) => sum + (i.product?.price ?? 0) * i.quantity,
+          (sum, item) => sum + (item.product?.price ?? 0) * item.quantity,
           0
         ),
-      getItemCount: () =>
-        get().items.reduce((sum, i) => sum + i.quantity, 0),
     }),
-    { name: "kapruka-cart" }
+    {
+      name: "kapruka-genie-cart",
+    }
   )
 );
