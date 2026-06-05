@@ -20,9 +20,8 @@ type LabelKey =
 /**
  * Keys whose value is the SAME English string for every language. These are
  * standard commerce/app CONTROL labels (cart, checkout, add-to-cart, etc.) plus
- * brand/app chrome. They read naturally for Sinhala/Tanglish users and keep the
- * commerce UI predictable, so we intentionally do NOT localize them. The rest of
- * the keys carry natural-language / conversational copy and ARE localized.
+ * brand/app chrome. They read naturally for Sinhala/Tamil/Tanglish users and
+ * keep the commerce UI predictable, so we intentionally do NOT localize them.
  */
 const ENGLISH_EVERYWHERE = {
   appTitle: "Kapruka Genie",
@@ -60,19 +59,33 @@ const labels: Record<Language, Record<LabelKey, string>> = {
     tryAgain: "නැවත උත්සාහ කරන්න",
     dismiss: "ඉවත් කරන්න",
   },
+  tamil: {
+    ...ENGLISH_EVERYWHERE,
+    greeting: "வணக்கம்! நான் உங்கள் Kapruka shopping concierge",
+    greetingSubtitle:
+      "பரிசுகள், கேக், மலர்கள் — இலங்கை முழுவதும் delivery",
+    trackOrder: "என் order-ஐ track செய்",
+    needGift: "எனக்கு gift வேணும்",
+    showFlowers: "flowers காட்டு",
+    errorTitle: "ஏதோ தவறு நடந்துவிட்டது",
+    errorBody:
+      "இப்போ Kapruka store-க்கு connect ஆக முடியவில்லை. சிறிது நேரம் கழித்து மீண்டும் try செய்யுங்கள்.",
+    tryAgain: "மீண்டும் try செய்",
+    dismiss: "Close",
+  },
   tanglish: {
     ...ENGLISH_EVERYWHERE,
-    greeting: "Ayubowan! Mama thamai oyage Kapruka shopping concierge",
+    greeting: "Vanakkam! Naan unga Kapruka shopping concierge",
     greetingSubtitle:
-      "Gifts, cakes, flowers — Sri Lanka pura okkotama deliver karanawa",
-    trackOrder: "Mage order eka track karanna",
-    needGift: "Mata gift ekak one",
-    showFlowers: "Mata mal tikak pennanna",
-    errorTitle: "Aiyo, mokak hari weradila",
+      "Gifts, cakes, flowers — Sri Lanka fulla deliver panrom",
+    trackOrder: "En order ah track pannanum",
+    needGift: "Enaku gift venum",
+    showFlowers: "Flowers ah kaattu",
+    errorTitle: "Aiyo, edho thappu aachu",
     errorBody:
-      "Mata dæn Kapruka store ekata connect wenna bæ una — connection eka busy wela wage. Poddak inna, passe ayemath try karanna.",
-    tryAgain: "Ayemath try karanna",
-    dismiss: "Close karanna",
+      "Ippo Kapruka store ku connect aagala — connection busy ah irukkalam. Konjam wait pannitu, apram try pannunga.",
+    tryAgain: "Aparam try pannunga",
+    dismiss: "Close pannunga",
   },
 };
 

@@ -1,52 +1,89 @@
 import type { Language } from "@/lib/types/shopping";
 
 const SINHALA_REGEX = /[\u0D80-\u0DFF]/;
+const TAMIL_REGEX = /[\u0B80-\u0BFF]/;
 
 /**
- * Common romanized-Sinhala (Tanglish) markers. These are everyday spoken words
- * that rarely appear in plain English, so matching any whole word is a strong
- * signal the customer is writing Tanglish. We match on word boundaries to avoid
- * false positives (e.g. "one" the English number vs. "ona"/"oni" = "want").
+ * Romanized Tamil (Tanglish = Tamil + English) markers. These are everyday
+ * spoken Tamil words in Latin script that rarely appear in plain English.
+ * Tanglish is NOT Sinhala-in-English — match Tamil romanization only.
  */
 const TANGLISH_MARKERS = [
-  "mama",
-  "mata",
-  "mage",
-  "oya",
-  "oyage",
-  "eka",
-  "ekak",
-  "ekata",
-  "ona",
-  "oni",
-  "ganna",
-  "karanna",
-  "kohomada",
-  "mokakda",
-  "monawada",
-  "monava",
-  "kawda",
-  "kiyala",
-  "danna",
-  "hoyanna",
-  "mal",
-  "kæmathi",
-  "kamathi",
-  "balanna",
-  "denna",
-  "pennanna",
-  "naha",
-  "nehe",
-  "puluwan",
-  "thiyenawa",
-  "hari",
+  "naan",
+  "enakku",
+  "enaku",
+  "enoda",
+  "enge",
+  "unga",
+  "ungaluku",
+  "unakku",
+  "unaku",
+  "veenum",
+  "venum",
+  "vena",
+  "vendam",
+  "irukku",
+  "iruku",
+  "irukka",
+  "illai",
+  "illa",
+  "ille",
+  "epdi",
+  "eppadi",
+  "yepdi",
+  "enna",
+  "yenna",
+  "entha",
+  "yentha",
+  "vanakkam",
+  "nandri",
+  "amma",
+  "appa",
+  "anna",
+  "akka",
+  "thambi",
+  "machan",
+  "machi",
+  "pannanum",
+  "pannu",
+  "pannunga",
+  "sollu",
+  "solla",
+  "eduthu",
+  "kudu",
+  "koduthu",
+  "paaru",
+  "paru",
+  "pathu",
+  "theriyum",
+  "theriyadhu",
+  "theriyala",
+  "romba",
+  "nalla",
+  "seri",
+  "sari",
+  "konjam",
+  "konjame",
+  "inga",
+  "anga",
+  "vanthu",
+  "vandhu",
+  "sapadu",
+  "kaattu",
+  "kaattunga",
+  "pannunga",
+  "vanga",
+  "vanga",
 ];
 
-const WORD_REGEX = /[a-zæ]+/g;
+const WORD_REGEX = /[a-z]+/g;
 
 export function detectLanguage(text: string): Language {
   if (SINHALA_REGEX.test(text)) {
     return "sinhala";
+  }
+  if (TAMIL_REGEX.test(text)) {
+    return "tamil";
   }
   const words = text.toLowerCase().match(WORD_REGEX) ?? [];
   const markerSet = new Set(TANGLISH_MARKERS);

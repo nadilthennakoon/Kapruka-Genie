@@ -7,7 +7,7 @@
  * parsed into these shapes before reaching the UI.
  */
 
-export type Language = "english" | "sinhala" | "tanglish";
+export type Language = "english" | "sinhala" | "tamil" | "tanglish";
 
 export type JourneyType = "gift" | "cake" | "flower" | null;
 
