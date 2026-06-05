@@ -205,18 +205,20 @@ export function MessageRenderer({
     >
       {isAssistant && (
         <div className="mb-1 flex items-center gap-2">
-          <span className="flex size-7 items-center justify-center rounded-full bg-primary text-primary-foreground">
+          <span className="flex size-7 items-center justify-center rounded-full bg-kapruka-purple text-primary-foreground">
             <SparklesIcon className="size-3.5" />
           </span>
-          <span className="font-medium text-primary text-xs">Kapruka Genie</span>
+          <span className="font-medium text-kapruka-yellow text-xs">
+            Kapruka Genie
+          </span>
         </div>
       )}
       <MessageContent
         className={cn(
           isAssistant &&
-            "w-full max-w-full rounded-2xl rounded-tl-sm border border-border border-l-4 border-l-primary bg-card px-4 py-3 shadow-sm",
+            "w-full max-w-full rounded-2xl rounded-tl-sm border border-border/60 border-l-4 border-l-kapruka-purple bg-card/80 px-4 py-3 backdrop-blur-sm",
           !isAssistant &&
-            "rounded-2xl rounded-tr-sm bg-primary px-4 py-3 text-primary-foreground"
+            "rounded-2xl rounded-tr-sm bg-kapruka-purple px-4 py-3 text-primary-foreground"
         )}
       >
         {message.parts.map((part, index) => {
