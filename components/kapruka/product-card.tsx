@@ -72,7 +72,7 @@ export function ProductCard({
               {product.deliveryInfo}
             </p>
           )}
-          <p className={product.inStock ? "text-xs text-emerald-600 dark:text-emerald-400" : "text-destructive text-xs"}>
+          <p className={product.inStock ? "text-primary text-xs" : "text-destructive text-xs"}>
             {product.inStock ? "In stock" : "Out of stock"}
           </p>
         </CardContent>

@@ -1,18 +1,13 @@
 "use client";
 
 import { PlusIcon, ShoppingCartIcon, SparklesIcon } from "lucide-react";
+import Image from "next/image";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useCartStore } from "@/stores/use-cart-store";
 import { useShoppingStore } from "@/stores/use-shopping-store";
 import { useUIStore } from "@/stores/use-ui-store";
 
-/**
- * Top app bar: brand, "new chat" reset, and cart button with item count badge.
- *
- * EXTENSION POINT: the cart button opens the cart drawer (Phase: cart-checkout).
- * For now it toggles the UI store flag; the drawer component will subscribe.
- */
 export function GenieHeader() {
   const cartCount = useCartStore((state) =>
     state.items.reduce((sum, item) => sum + item.quantity, 0)
@@ -21,23 +16,33 @@ export function GenieHeader() {
   const resetJourney = useShoppingStore((state) => state.resetJourney);
 
   return (
-    <header className="flex items-center justify-between gap-2 border-b border-border bg-background/80 px-4 py-3 backdrop-blur supports-[backdrop-filter]:bg-background/60 pt-[max(0.75rem,env(safe-area-inset-top))]">
-      <div className="flex items-center gap-2">
-        <span
-          aria-hidden
-          className="flex size-8 items-center justify-center rounded-full bg-primary/10 text-primary"
-        >
-          <SparklesIcon className="size-4" />
-        </span>
+    <header className="kapruka-header-gradient flex items-center justify-between gap-2 px-4 py-3 text-primary-foreground shadow-md pt-[max(0.75rem,env(safe-area-inset-top))]">
+      <div className="flex items-center gap-3">
+        <div className="relative size-9 shrink-0 overflow-hidden rounded-lg bg-white/95 p-1 shadow-sm">
+          <Image
+            alt="Kapruka"
+            className="object-contain"
+            fill
+            sizes="36px"
+            src="https://www.kapruka.com/static/image/logo.jpg?v2"
+            unoptimized
+          />
+        </div>
         <div className="leading-tight">
-          <p className="font-semibold text-sm">Kapruka Genie</p>
-          <p className="text-xs text-muted-foreground">Sri Lankan shopping concierge</p>
+          <p className="flex items-center gap-1.5 font-semibold text-sm">
+            Kapruka Genie
+            <SparklesIcon className="size-3.5 text-accent" />
+          </p>
+          <p className="text-xs text-white/80">
+            Sri Lanka&apos;s trusted shopping concierge
+          </p>
         </div>
       </div>
 
       <div className="flex items-center gap-1">
         <Button
           aria-label="New chat"
+          className="text-primary-foreground hover:bg-white/15 hover:text-primary-foreground"
           onClick={resetJourney}
           size="icon"
           variant="ghost"
@@ -46,7 +51,7 @@ export function GenieHeader() {
         </Button>
         <Button
           aria-label="Open cart"
-          className="relative"
+          className="relative text-primary-foreground hover:bg-white/15 hover:text-primary-foreground"
           onClick={openCartDrawer}
           size="icon"
           variant="ghost"
@@ -54,7 +59,7 @@ export function GenieHeader() {
           <ShoppingCartIcon className="size-4" />
           {cartCount > 0 && (
             <Badge
-              className="absolute -right-1 -top-1 size-5 justify-center rounded-full p-0 text-[10px] tabular-nums"
+              className="absolute -right-1 -top-1 size-5 justify-center rounded-full border-0 bg-accent p-0 text-[10px] text-accent-foreground tabular-nums"
               variant="default"
             >
               {cartCount}

@@ -22,7 +22,7 @@ export function GenieApp() {
   const language = useShoppingStore((s) => s.language);
 
   return (
-    <div className="flex h-dvh flex-col overflow-hidden bg-background text-foreground">
+    <div className="kapruka-chat-surface flex h-dvh flex-col overflow-hidden text-foreground">
       <GenieHeader />
       <main className="flex min-h-0 flex-1 flex-col">
         <GenieChat />

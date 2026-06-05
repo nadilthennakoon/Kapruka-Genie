@@ -1,13 +1,19 @@
 "use client";
 
 import { useEffect, type ReactNode } from "react";
-import type { DynamicToolUIPart, ToolUIPart, UIMessage } from "ai";
+import type { ChatStatus, DynamicToolUIPart, ToolUIPart, UIMessage } from "ai";
 import { getToolName, isToolUIPart } from "ai";
+import { Loader } from "@/components/ai-elements/loader";
 import {
   Message,
   MessageContent,
   MessageResponse,
 } from "@/components/ai-elements/message";
+import {
+  Reasoning,
+  ReasoningContent,
+  ReasoningTrigger,
+} from "@/components/ai-elements/reasoning";
 import { Shimmer } from "@/components/ai-elements/shimmer";
 import type { KaprukaToolName } from "@/lib/ai/tool-names";
 import {
@@ -17,8 +23,10 @@ import {
   parseProduct,
   parseSearchResults,
 } from "@/lib/kapruka/parsers";
+import { cn } from "@/lib/utils";
 import { useCartStore } from "@/stores/use-cart-store";
 import type { OrderResult } from "@/lib/types/shopping";
+import { SparklesIcon } from "lucide-react";
 import { DeliveryQuoteCard } from "./delivery-quote-card";
 import { OrderSuccess } from "./order-success";
 import { OrderTimelineView } from "./order-timeline";
@@ -48,7 +56,7 @@ const PRODUCT_TOOLS = new Set([
 
 function ProductCardSkeleton() {
   return (
-    <div className="flex w-full max-w-sm flex-col overflow-hidden rounded-xl border bg-card">
+    <div className="flex w-full max-w-sm flex-col overflow-hidden rounded-xl border border-primary/10 bg-card shadow-sm">
       <div className="aspect-[4/3] w-full animate-pulse bg-muted" />
       <div className="space-y-2 p-4">
         <div className="h-4 w-3/4 animate-pulse rounded bg-muted" />
@@ -60,10 +68,19 @@ function ProductCardSkeleton() {
   );
 }
 
+function ToolLoadingIndicator({ label }: { label: string }) {
+  return (
+    <div className="flex items-center gap-2 text-primary">
+      <Loader size={14} />
+      <Shimmer className="text-sm">{`${label}…`}</Shimmer>
+    </div>
+  );
+}
+
 function ProductLoadingSkeleton({ label }: { label: string }) {
   return (
-    <div className="space-y-2">
-      <Shimmer className="text-sm">{`${label}…`}</Shimmer>
+    <div className="space-y-3">
+      <ToolLoadingIndicator label={label} />
       <div className="flex gap-3 overflow-hidden">
         {[0, 1, 2].map((i) => (
           <div className="shrink-0 basis-full sm:basis-1/2 lg:basis-1/3" key={i}>
@@ -75,18 +92,8 @@ function ProductLoadingSkeleton({ label }: { label: string }) {
   );
 }
 
-/**
- * Tracks orders whose cart has already been cleared, keyed by a stable order
- * identifier. This survives component remounts so re-rendering a historical
- * OrderSuccess card never wipes a cart the customer has since refilled.
- */
 const clearedOrders = new Set<string>();
 
-/**
- * Renders the order-success card for a conversationally-placed order and clears
- * the client cart exactly once per order. The structured checkout stepper clears
- * its own cart; this covers the agent-driven (`kapruka_create_order`) path.
- */
 function OrderSuccessTool({
   order,
   orderKey,
@@ -159,37 +166,87 @@ function ToolPartView({ part }: { part: ToolPart }) {
     );
   }
 
-  // Loading: show product skeletons for catalog tools, a shimmer label otherwise.
   if (PRODUCT_TOOLS.has(name)) {
     return <ProductLoadingSkeleton label={toolLabel(name)} />;
   }
 
-  return <Shimmer className="text-sm">{`${toolLabel(name)}…`}</Shimmer>;
+  return <ToolLoadingIndicator label={toolLabel(name)} />;
+}
+
+function getLastTextPartIndex(parts: UIMessage["parts"]): number {
+  for (let i = parts.length - 1; i >= 0; i--) {
+    if (parts[i].type === "text") {
+      return i;
+    }
+  }
+  return -1;
 }
 
 export interface MessageRendererProps {
   message: UIMessage;
+  status?: ChatStatus;
+  isLastMessage?: boolean;
 }
 
-export function MessageRenderer({ message }: MessageRendererProps) {
+export function MessageRenderer({
+  message,
+  status,
+  isLastMessage = false,
+}: MessageRendererProps) {
+  const isAssistant = message.role === "assistant";
+  const isStreaming =
+    isLastMessage && isAssistant && status === "streaming";
+  const lastTextPartIndex = getLastTextPartIndex(message.parts);
+
   return (
-    <Message from={message.role}>
-      <MessageContent>
+    <Message
+      className={cn(isAssistant ? "max-w-full" : undefined)}
+      from={message.role}
+    >
+      {isAssistant && (
+        <div className="mb-1 flex items-center gap-2">
+          <span className="flex size-7 items-center justify-center rounded-full bg-primary/10 text-primary">
+            <SparklesIcon className="size-3.5" />
+          </span>
+          <span className="font-medium text-primary text-xs">Kapruka Genie</span>
+        </div>
+      )}
+      <MessageContent
+        className={cn(
+          isAssistant &&
+            "w-full max-w-full rounded-2xl rounded-tl-sm border border-primary/10 bg-card px-4 py-3 shadow-sm",
+          !isAssistant &&
+            "rounded-2xl rounded-tr-sm bg-primary px-4 py-3 text-primary-foreground"
+        )}
+      >
         {message.parts.map((part, index) => {
           const key = `${message.id}-${index}`;
 
           if (part.type === "text") {
-            return <MessageResponse key={key}>{part.text}</MessageResponse>;
-          }
-
-          if (part.type === "reasoning" && part.text) {
             return (
-              <p
-                className="text-muted-foreground text-xs italic"
+              <MessageResponse
+                isAnimating={isStreaming && index === lastTextPartIndex}
                 key={key}
               >
                 {part.text}
-              </p>
+              </MessageResponse>
+            );
+          }
+
+          if (part.type === "reasoning" && part.text) {
+            const reasoningStreaming =
+              isStreaming &&
+              index === message.parts.length - 1 &&
+              part.state === "streaming";
+
+            return (
+              <Reasoning
+                isStreaming={reasoningStreaming}
+                key={key}
+              >
+                <ReasoningTrigger />
+                <ReasoningContent>{part.text}</ReasoningContent>
+              </Reasoning>
             );
           }
 

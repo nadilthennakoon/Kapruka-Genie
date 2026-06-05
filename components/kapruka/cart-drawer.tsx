@@ -12,12 +12,42 @@ import { t } from "@/lib/i18n/labels";
 import type { Language } from "@/lib/types/shopping";
 import { useCartStore } from "@/stores/use-cart-store";
 import { useUIStore } from "@/stores/use-ui-store";
-import { MinusIcon, PlusIcon, Trash2Icon } from "lucide-react";
+import { GiftIcon, MinusIcon, PlusIcon, Trash2Icon } from "lucide-react";
+import Image from "next/image";
 import { CheckoutStepper } from "./checkout-stepper";
 
 type CartDrawerProps = {
   language: Language;
 };
+
+function CartItemImage({
+  imageUrl,
+  name,
+}: {
+  imageUrl?: string;
+  name: string;
+}) {
+  if (imageUrl) {
+    return (
+      <div className="relative size-16 shrink-0 overflow-hidden rounded-lg border bg-muted">
+        <Image
+          alt={name}
+          className="object-cover"
+          fill
+          sizes="64px"
+          src={imageUrl}
+          unoptimized
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex size-16 shrink-0 items-center justify-center rounded-lg border bg-primary/5 text-primary">
+      <GiftIcon className="size-6 opacity-60" />
+    </div>
+  );
+}
 
 export function CartDrawer({ language }: CartDrawerProps) {
   const {
@@ -61,44 +91,54 @@ export function CartDrawer({ language }: CartDrawerProps) {
               ) : (
                 items.map((item) => (
                   <div
-                    className="flex gap-3 rounded-lg border p-3"
+                    className="flex gap-3 rounded-xl border border-primary/10 bg-card p-3 shadow-sm"
                     key={item.productId}
                   >
+                    <CartItemImage
+                      imageUrl={item.product?.imageUrl}
+                      name={item.product?.name ?? item.productId}
+                    />
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-medium text-sm">
                         {item.product?.name ?? item.productId}
                       </p>
                       <p className="text-muted-foreground text-xs">
                         LKR{" "}
+                        {(item.product?.price ?? 0).toLocaleString()} each
+                      </p>
+                      <p className="font-semibold text-primary text-sm">
+                        LKR{" "}
                         {(
                           (item.product?.price ?? 0) * item.quantity
                         ).toLocaleString()}
                       </p>
                     </div>
-                    <div className="flex items-center gap-1">
-                      <Button
-                        onClick={() =>
-                          updateQuantity(item.productId, item.quantity - 1)
-                        }
-                        size="icon-sm"
-                        type="button"
-                        variant="outline"
-                      >
-                        <MinusIcon className="size-3" />
-                      </Button>
-                      <span className="w-6 text-center text-sm">
-                        {item.quantity}
-                      </span>
-                      <Button
-                        onClick={() =>
-                          updateQuantity(item.productId, item.quantity + 1)
-                        }
-                        size="icon-sm"
-                        type="button"
-                        variant="outline"
-                      >
-                        <PlusIcon className="size-3" />
-                      </Button>
+                    <div className="flex flex-col items-center justify-center gap-1">
+                      <div className="flex items-center gap-1">
+                        <Button
+                          onClick={() =>
+                            updateQuantity(item.productId, item.quantity - 1)
+                          }
+                          size="icon-sm"
+                          type="button"
+                          variant="outline"
+                        >
+                          <MinusIcon className="size-3" />
+                        </Button>
+                        <span className="w-6 text-center text-sm">
+                          {item.quantity}
+                        </span>
+                        <Button
+                          onClick={() =>
+                            updateQuantity(item.productId, item.quantity + 1)
+                          }
+                          size="icon-sm"
+                          type="button"
+                          variant="outline"
+                        >
+                          <PlusIcon className="size-3" />
+                        </Button>
+                      </div>
                       <Button
                         onClick={() => removeItem(item.productId)}
                         size="icon-sm"
@@ -117,7 +157,9 @@ export function CartDrawer({ language }: CartDrawerProps) {
                 <Separator />
                 <div className="flex items-center justify-between font-semibold text-sm">
                   <span>Subtotal</span>
-                  <span>LKR {getTotal().toLocaleString()}</span>
+                  <span className="text-primary">
+                    LKR {getTotal().toLocaleString()}
+                  </span>
                 </div>
                 <Button
                   className="w-full"
