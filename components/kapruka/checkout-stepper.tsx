@@ -5,7 +5,6 @@ import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
-import { t } from "@/lib/i18n/labels";
 import { logger } from "@/lib/logger";
 import type { DeliveryQuote, Language, OrderResult } from "@/lib/types/shopping";
 import { cn } from "@/lib/utils";
@@ -317,7 +316,7 @@ export function CheckoutStepper({ language }: CheckoutStepperProps) {
             onClick={goNext}
             type="button"
           >
-            {t(language, "checkout")}
+            Continue
           </Button>
         )}
       </div>

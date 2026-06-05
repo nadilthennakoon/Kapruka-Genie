@@ -1,8 +1,12 @@
 "use client";
 
 import { useChat } from "@ai-sdk/react";
+import {
+  DefaultChatTransport,
+  lastAssistantMessageIsCompleteWithToolCalls,
+} from "ai";
 import { AlertTriangleIcon, SparklesIcon } from "lucide-react";
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
   Conversation,
   ConversationContent,
@@ -33,7 +37,40 @@ import {
 } from "@/lib/journeys/journey-engine";
 import { useCartStore } from "@/stores/use-cart-store";
 import { useShoppingStore } from "@/stores/use-shopping-store";
-import type { ShoppingState } from "@/lib/types/shopping";
+import type { Product, ShoppingState } from "@/lib/types/shopping";
+
+/**
+ * Input shape for the client-side `add_to_cart` tool, mirroring the zod
+ * `inputSchema` declared on the server (`app/api/chat/route.ts`).
+ */
+interface AddToCartInput {
+  product_id: string;
+  name: string;
+  price: number;
+  currency: string;
+  image_url?: string;
+  quantity?: number;
+}
+
+/**
+ * Snapshot the live client shopping state (cart + journey + language + delivery
+ * details) directly from the Zustand stores. Read fresh on EVERY request — both
+ * for user-typed messages and for automatic tool-result submissions — so the
+ * server system prompt always reflects the current cart.
+ */
+function buildShoppingStateSnapshot(): Partial<ShoppingState> {
+  const shopping = useShoppingStore.getState();
+  const cart = useCartStore.getState().items;
+  return {
+    language: shopping.language,
+    journey: shopping.journey,
+    cart,
+    recipient: shopping.recipient,
+    budget: shopping.budget,
+    deliveryCity: shopping.deliveryCity,
+    deliveryDate: shopping.deliveryDate,
+  };
+}
 
 /**
  * TODO — Architecture: Kapruka Genie chat surface.
@@ -41,10 +78,12 @@ import type { ShoppingState } from "@/lib/types/shopping";
  * Docs: https://sdk.vercel.ai/docs/ai-sdk-ui (useChat)
  *       https://ai-sdk.dev/elements/overview (AI Elements)
  *
- * `useChat` posts to `/api/chat` (the default transport). On every send we attach
- * the live client `shoppingState` (cart + journey + language) and `sessionId`
- * via the `sendMessage` `body` option, so the server system prompt and KV
- * session stay in sync. Messages render through `MessageRenderer`, which is the
+ * `useChat` posts to `/api/chat` via a `DefaultChatTransport` whose
+ * `prepareSendMessagesRequest` attaches the live client `shoppingState`
+ * (cart + journey + language) and `sessionId` to the body on EVERY request —
+ * including automatic tool-result resubmissions — so the server system prompt
+ * and KV session stay in sync. The client-side `add_to_cart` tool is handled in
+ * `onToolCall`. Messages render through `MessageRenderer`, which is the
  * extension point for generative tool UI (Phase: generative-ui).
  *
  * EXTENSION POINTS:
@@ -55,11 +94,70 @@ import type { ShoppingState } from "@/lib/types/shopping";
  */
 
 export function GenieChat() {
-  const { messages, sendMessage, status, error, regenerate } = useChat({
-    onError: (err) => {
-      logger.error("genie-chat", "useChat stream error", { error: err });
-    },
-  });
+  // A single transport instance keeps `prepareSendMessagesRequest` wired for the
+  // lifetime of the chat. It injects a FRESH shopping state + sessionId into the
+  // body on every request, including automatic tool-result resubmissions which
+  // do not go through our `send` helper.
+  const transport = useMemo(
+    () =>
+      new DefaultChatTransport({
+        api: "/api/chat",
+        prepareSendMessagesRequest: ({ id, messages, trigger, messageId }) => ({
+          body: {
+            id,
+            messages,
+            trigger,
+            messageId,
+            shoppingState: buildShoppingStateSnapshot(),
+            sessionId: useShoppingStore.getState().sessionId,
+          },
+        }),
+      }),
+    []
+  );
+
+  const { messages, sendMessage, status, error, regenerate, addToolResult } =
+    useChat({
+      transport,
+      // The agent calls the client-side `add_to_cart` tool: add the product to
+      // the cart (skip if already present) and report the result back.
+      onToolCall: ({ toolCall }) => {
+        if (toolCall.toolName !== "add_to_cart") {
+          return;
+        }
+        const input = toolCall.input as AddToCartInput;
+        const cart = useCartStore.getState();
+        const alreadyInCart = cart.items.some(
+          (item) => item.productId === input.product_id
+        );
+        if (!alreadyInCart) {
+          const product: Product = {
+            id: input.product_id,
+            name: input.name,
+            price: input.price,
+            currency: input.currency,
+            imageUrl: input.image_url,
+            inStock: true,
+          };
+          cart.addItem(product, input.quantity ?? 1);
+        }
+        addToolResult({
+          tool: "add_to_cart",
+          toolCallId: toolCall.toolCallId,
+          output: {
+            added: !alreadyInCart,
+            alreadyInCart,
+            productId: input.product_id,
+          },
+        });
+      },
+      // After a client tool result is added, automatically resubmit so the agent
+      // can continue (e.g. proceed to validate delivery / place the order).
+      sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithToolCalls,
+      onError: (err) => {
+        logger.error("genie-chat", "useChat stream error", { error: err });
+      },
+    });
   const language = useShoppingStore((s) => s.language);
   const journey = useShoppingStore((s) => s.journey);
   // Stream-level failures (MCP down, rate limit, network) surface here. Tool
@@ -68,20 +166,6 @@ export function GenieChat() {
   const [dismissedError, setDismissedError] = useState<string | null>(null);
   const errorKey = error ? (error.message || "error") : null;
   const showError = errorKey !== null && errorKey !== dismissedError;
-
-  const buildShoppingState = useCallback((): Partial<ShoppingState> => {
-    const shopping = useShoppingStore.getState();
-    const cart = useCartStore.getState().items;
-    return {
-      language: shopping.language,
-      journey: shopping.journey,
-      cart,
-      recipient: shopping.recipient,
-      budget: shopping.budget,
-      deliveryCity: shopping.deliveryCity,
-      deliveryDate: shopping.deliveryDate,
-    };
-  }, []);
 
   const send = useCallback(
     (text: string) => {
@@ -93,17 +177,11 @@ export function GenieChat() {
       if (messages.length === 0) {
         useShoppingStore.getState().setLanguage(detectLanguage(trimmed));
       }
-      sendMessage(
-        { text: trimmed },
-        {
-          body: {
-            shoppingState: buildShoppingState(),
-            sessionId: useShoppingStore.getState().sessionId,
-          },
-        }
-      );
+      // shoppingState + sessionId are injected by the transport's
+      // `prepareSendMessagesRequest` on every request.
+      sendMessage({ text: trimmed });
     },
-    [messages.length, sendMessage, buildShoppingState]
+    [messages.length, sendMessage]
   );
 
   const handleChipSelect = useCallback(

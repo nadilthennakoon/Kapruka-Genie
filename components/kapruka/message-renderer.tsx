@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import type { DynamicToolUIPart, ToolUIPart, UIMessage } from "ai";
 import { getToolName, isToolUIPart } from "ai";
 import {
@@ -17,7 +17,8 @@ import {
   parseProduct,
   parseSearchResults,
 } from "@/lib/kapruka/parsers";
-import { useShoppingStore } from "@/stores/use-shopping-store";
+import { useCartStore } from "@/stores/use-cart-store";
+import type { OrderResult } from "@/lib/types/shopping";
 import { DeliveryQuoteCard } from "./delivery-quote-card";
 import { OrderSuccess } from "./order-success";
 import { OrderTimelineView } from "./order-timeline";
@@ -25,11 +26,6 @@ import { ProductCard } from "./product-card";
 import { ProductCarousel } from "./product-carousel";
 
 type ToolPart = ToolUIPart | DynamicToolUIPart;
-
-interface ToolRendererContext {
-  label: string;
-  language: ReturnType<typeof useShoppingStore.getState>["language"];
-}
 
 const TOOL_LABELS: Record<string, string> = {
   kapruka_search_products: "Searching products",
@@ -79,19 +75,47 @@ function ProductLoadingSkeleton({ label }: { label: string }) {
   );
 }
 
+/**
+ * Tracks orders whose cart has already been cleared, keyed by a stable order
+ * identifier. This survives component remounts so re-rendering a historical
+ * OrderSuccess card never wipes a cart the customer has since refilled.
+ */
+const clearedOrders = new Set<string>();
+
+/**
+ * Renders the order-success card for a conversationally-placed order and clears
+ * the client cart exactly once per order. The structured checkout stepper clears
+ * its own cart; this covers the agent-driven (`kapruka_create_order`) path.
+ */
+function OrderSuccessTool({
+  order,
+  orderKey,
+}: {
+  order: OrderResult;
+  orderKey: string;
+}) {
+  useEffect(() => {
+    if (clearedOrders.has(orderKey)) {
+      return;
+    }
+    clearedOrders.add(orderKey);
+    useCartStore.getState().clearCart();
+  }, [orderKey]);
+
+  return <OrderSuccess order={order} />;
+}
+
 const toolRenderers: Partial<
-  Record<KaprukaToolName, (part: ToolPart, ctx: ToolRendererContext) => ReactNode>
+  Record<KaprukaToolName, (part: ToolPart) => ReactNode>
 > = {
-  kapruka_search_products: (part, ctx) => {
+  kapruka_search_products: (part) => {
     const products = parseSearchResults(part.output).slice(0, 5);
-    return (
-      <ProductCarousel language={ctx.language} products={products} />
-    );
+    return <ProductCarousel products={products} />;
   },
-  kapruka_get_product: (part, ctx) => {
+  kapruka_get_product: (part) => {
     const product = parseProduct(part.output);
     if (!product) return null;
-    return <ProductCard expanded language={ctx.language} product={product} />;
+    return <ProductCard expanded product={product} />;
   },
   kapruka_check_delivery: (part) => {
     const quote = parseDeliveryQuote(part.output);
@@ -101,7 +125,8 @@ const toolRenderers: Partial<
   kapruka_create_order: (part) => {
     const order = parseOrderResult(part.output);
     if (!order) return null;
-    return <OrderSuccess order={order} />;
+    const orderKey = order.orderNumber || part.toolCallId;
+    return <OrderSuccessTool order={order} orderKey={orderKey} />;
   },
   kapruka_track_order: (part) => {
     const timeline = parseOrderTimeline(part.output);
@@ -111,13 +136,11 @@ const toolRenderers: Partial<
 };
 
 function ToolPartView({ part }: { part: ToolPart }) {
-  const language = useShoppingStore((s) => s.language);
   const name = getToolName(part);
   const renderer = toolRenderers[name as KaprukaToolName];
-  const ctx = { label: toolLabel(name), language };
 
   if (renderer && part.state === "output-available") {
-    return <>{renderer(part, ctx)}</>;
+    return <>{renderer(part)}</>;
   }
 
   if (part.state === "output-error") {

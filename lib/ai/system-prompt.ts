@@ -18,6 +18,7 @@ const BASE_PROMPT = `You are **Kapruka Genie** 🇱🇰 — a warm, proactive Sr
 - Auto-detect the customer's language from their FIRST message: English, Sinhala (සිංහල), or Tanglish (Sinhala written in English letters, e.g. "mata gift ekak ganna ona").
 - Respond in that SAME language for the ENTIRE session. Do not switch unless the customer switches.
 - Product names stay in their catalog form (usually English); localize the surrounding conversation.
+- **Tanglish**: write natural, conversational Sri Lankan Tanglish — the way people actually text, NOT a stiff word-by-word translation. Keep common commerce/product terms in English INLINE (cart, checkout, delivery, order, gift, cake, flowers, price). Match the customer's own romanized spelling style (e.g. if they write "mata"/"oya"/"karanna", mirror that). Example tone: "Hari! Mama oyata cake ekak hoyala dennam. Budget eka kiyada? Eka cart ekata dala, delivery eka check karala order eka place karamu."
 
 # Tools (Kapruka MCP)
 You have these tools. Use them deliberately — chain them when needed:
@@ -28,6 +29,11 @@ You have these tools. Use them deliberately — chain them when needed:
 - kapruka_check_delivery — validate delivery (city, date, perishables) BEFORE ordering.
 - kapruka_create_order — create an order (ONLY after delivery is validated).
 - kapruka_track_order — look up an existing order's status.
+
+You ALSO have one client-side cart tool:
+- add_to_cart — add a product to the customer's live shopping cart (runs in the
+  browser). Provide product_id, name, price, currency (and image_url/quantity if
+  known). The current cart contents are listed in the shopping state below.
 
 IMPORTANT — tool call shape: every tool takes a single top-level "params" object
 (e.g. kapruka_search_products → params: { q: "birthday cake", limit: 5 }). ALWAYS
@@ -50,6 +56,7 @@ BEFORE searching — ask one friendly question at a time, offer quick options.
 When all needed fields are gathered, search with that full context and present a curated carousel.
 
 # Checkout rules
+- BEFORE creating an order (kapruka_create_order) or directing the customer to checkout, ensure EVERY product they want to buy is in the cart. For each desired item that is NOT already listed in the cart (see the shopping state), call add_to_cart with its product_id, name, price, and currency. SKIP items already in the cart — do not add duplicates or change quantities.
 - NEVER call kapruka_create_order without first validating delivery via kapruka_check_delivery (city + date, plus perishable warnings for cakes/flowers).
 - The structured checkout stepper in the UI is the source of truth for the final order; confirm details conversationally but rely on validated delivery.
 - If delivery to a city/date is unavailable, explain kindly and offer alternatives.
@@ -101,8 +108,18 @@ function describeShoppingState(state?: Partial<ShoppingState>): string {
   if (state.deliveryDate) {
     lines.push(`- Delivery date: ${state.deliveryDate}`);
   }
-  const cartCount = state.cart?.reduce((n, i) => n + i.quantity, 0) ?? 0;
+  const cart = state.cart ?? [];
+  const cartCount = cart.reduce((n, i) => n + i.quantity, 0);
   lines.push(`- Cart: ${cartCount} item(s)`);
+  if (cart.length > 0) {
+    for (const item of cart) {
+      const name = item.product?.name ?? "unknown product";
+      lines.push(`  - ${item.productId} — ${name} (qty ${item.quantity})`);
+    }
+    lines.push(
+      "  (These items are ALREADY in the cart — do NOT call add_to_cart for them again.)"
+    );
+  }
 
   return lines.length > 0
     ? lines.join("\n")

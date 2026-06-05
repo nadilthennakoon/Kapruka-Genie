@@ -17,19 +17,30 @@ type LabelKey =
   | "tryAgain"
   | "dismiss";
 
+/**
+ * Keys whose value is the SAME English string for every language. These are
+ * standard commerce/app CONTROL labels (cart, checkout, add-to-cart, etc.) plus
+ * brand/app chrome. They read naturally for Sinhala/Tanglish users and keep the
+ * commerce UI predictable, so we intentionally do NOT localize them. The rest of
+ * the keys carry natural-language / conversational copy and ARE localized.
+ */
+const ENGLISH_EVERYWHERE = {
+  appTitle: "Kapruka Genie",
+  cart: "Cart",
+  newChat: "New chat",
+  addToCart: "Add to cart",
+  checkout: "Checkout",
+  proceedCheckout: "Proceed to checkout",
+} as const;
+
 const labels: Record<Language, Record<LabelKey, string>> = {
   english: {
-    appTitle: "Kapruka Genie",
+    ...ENGLISH_EVERYWHERE,
     greeting: "Hi! I'm your Kapruka shopping concierge",
     greetingSubtitle: "Gifts, cakes, flowers & more — delivered across Sri Lanka",
-    cart: "Cart",
-    newChat: "New chat",
-    addToCart: "Add to cart",
-    checkout: "Checkout",
     trackOrder: "Track my order",
     needGift: "Need a gift",
     showFlowers: "Show me flowers",
-    proceedCheckout: "Proceed to checkout",
     errorTitle: "Something went wrong",
     errorBody:
       "I couldn't reach the Kapruka store just now — this can happen with a busy connection. Please try again in a moment.",
@@ -37,17 +48,12 @@ const labels: Record<Language, Record<LabelKey, string>> = {
     dismiss: "Dismiss",
   },
   sinhala: {
-    appTitle: "Kapruka Genie",
+    ...ENGLISH_EVERYWHERE,
     greeting: "ආයුබෝවන්! මම ඔබේ Kapruka සාප්පු සහායක",
     greetingSubtitle: "ත්‍යාග, කේක්, මල් — ශ්‍රී ලංකාව පුරා බෙදාහැරීම",
-    cart: "කරත්තය",
-    newChat: "නව සංවාදය",
-    addToCart: "කරත්තයට එක් කරන්න",
-    checkout: "ගෙවීම",
     trackOrder: "මගේ ඇණවුම ට්‍රැක් කරන්න",
     needGift: "ත්‍යාගයක් අවශ්‍යයි",
     showFlowers: "මල් පෙන්වන්න",
-    proceedCheckout: "ගෙවීමට ඉදිරියට",
     errorTitle: "යමක් වැරදිලා",
     errorBody:
       "මට මේ මොහොතේ Kapruka වෙළඳසැලට සම්බන්ධ විය නොහැකි විය. කරුණාකර මොහොතකින් නැවත උත්සාහ කරන්න.",
@@ -55,22 +61,18 @@ const labels: Record<Language, Record<LabelKey, string>> = {
     dismiss: "ඉවත් කරන්න",
   },
   tanglish: {
-    appTitle: "Kapruka Genie",
-    greeting: "Hi! Mama oya Kapruka shopping concierge",
-    greetingSubtitle: "Gifts, cakes, flowers — Sri Lanka ekata deliver",
-    cart: "Cart",
-    newChat: "New chat",
-    addToCart: "Cart ekata add karanna",
-    checkout: "Checkout",
-    trackOrder: "Order eka track karanna",
-    needGift: "Gift ekak one",
-    showFlowers: "Mal pennanna",
-    proceedCheckout: "Checkout ekata yanna",
-    errorTitle: "Mokak hari weradila",
+    ...ENGLISH_EVERYWHERE,
+    greeting: "Ayubowan! Mama thamai oyage Kapruka shopping concierge",
+    greetingSubtitle:
+      "Gifts, cakes, flowers — Sri Lanka pura okkotama deliver karanawa",
+    trackOrder: "Mage order eka track karanna",
+    needGift: "Mata gift ekak one",
+    showFlowers: "Mata mal tikak pennanna",
+    errorTitle: "Aiyo, mokak hari weradila",
     errorBody:
-      "Kapruka store ekata mata dan connect wenna bæ una. Poddak passe ayet try karanna.",
-    tryAgain: "Ayet try karanna",
-    dismiss: "Dismiss",
+      "Mata dæn Kapruka store ekata connect wenna bæ una — connection eka busy wela wage. Poddak inna, passe ayemath try karanna.",
+    tryAgain: "Ayemath try karanna",
+    dismiss: "Close karanna",
   },
 };
 

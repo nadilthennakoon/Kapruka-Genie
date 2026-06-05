@@ -9,8 +9,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { t } from "@/lib/i18n/labels";
-import type { Language, Product } from "@/lib/types/shopping";
+import type { Product } from "@/lib/types/shopping";
 import { useCartStore } from "@/stores/use-cart-store";
 import { CheckIcon } from "lucide-react";
 import { motion } from "motion/react";
@@ -19,13 +18,11 @@ import { useState } from "react";
 
 type ProductCardProps = {
   product: Product;
-  language: Language;
   expanded?: boolean;
 };
 
 export function ProductCard({
   product,
-  language,
   expanded = false,
 }: ProductCardProps) {
   const addItem = useCartStore((s) => s.addItem);
@@ -93,7 +90,7 @@ export function ProductCard({
                 <CheckIcon className="size-4" /> Added
               </>
             ) : (
-              t(language, "addToCart")
+              "Add to cart"
             )}
           </Button>
         </CardFooter>
