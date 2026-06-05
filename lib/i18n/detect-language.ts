@@ -73,7 +73,6 @@ const TANGLISH_MARKERS = [
   "kaattunga",
   "pannunga",
   "vanga",
-  "vanga",
 ];
 
 const WORD_REGEX = /[a-z]+/g;
