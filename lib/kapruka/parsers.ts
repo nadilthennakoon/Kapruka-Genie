@@ -224,7 +224,21 @@ export function parseSearchResults(output: unknown, tool?: string): Product[] {
     logParseFallback("parseSearchResults", output, tool);
   }
 
-  return products;
+  // MCP search can return the same product_id more than once — dedupe so React
+  // keys in the carousel stay unique.
+  return dedupeProductsById(products);
+}
+
+/** Keep the first occurrence of each product id. */
+export function dedupeProductsById(products: Product[]): Product[] {
+  const seen = new Set<string>();
+  return products.filter((product) => {
+    if (seen.has(product.id)) {
+      return false;
+    }
+    seen.add(product.id);
+    return true;
+  });
 }
 
 /** Parse a single-product tool result. */

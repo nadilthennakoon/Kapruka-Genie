@@ -20,10 +20,10 @@ export function ProductCarousel({ products }: ProductCarouselProps) {
   return (
     <Carousel aria-label="Recommended products" className="w-full max-w-full">
       <CarouselContent className="p-2">
-        {products.map((product) => (
+        {products.map((product, index) => (
           <CarouselItem
             className="basis-full sm:basis-1/2 lg:basis-1/3"
-            key={product.id}
+            key={`${product.id}-${index}`}
           >
             <ProductCard product={product} />
           </CarouselItem>
