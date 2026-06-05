@@ -20,7 +20,7 @@ type LabelKey =
 /**
  * Keys whose value is the SAME English string for every language. These are
  * standard commerce/app CONTROL labels (cart, checkout, add-to-cart, etc.) plus
- * brand/app chrome. They read naturally for Sinhala/Tamil/Tanglish users and
+ * brand/app chrome. They read naturally for Sinhala/Tamil/Tanglish/Singlish users and
  * keep the commerce UI predictable, so we intentionally do NOT localize them.
  */
 const ENGLISH_EVERYWHERE = {
@@ -86,6 +86,20 @@ const labels: Record<Language, Record<LabelKey, string>> = {
       "Ippo Kapruka store ku connect aagala — connection busy ah irukkalam. Konjam wait pannitu, apram try pannunga.",
     tryAgain: "Aparam try pannunga",
     dismiss: "Close pannunga",
+  },
+  singlish: {
+    ...ENGLISH_EVERYWHERE,
+    greeting: "Ayubowan! Mama thamai oyage Kapruka shopping concierge",
+    greetingSubtitle:
+      "Gifts, cakes, flowers — Sri Lanka pura okkotama deliver karanawa",
+    trackOrder: "Mage order eka track karanna",
+    needGift: "Mata gift ekak one",
+    showFlowers: "Mata mal tikak pennanna",
+    errorTitle: "Aiyo, mokak hari weradila",
+    errorBody:
+      "Mata dæn Kapruka store ekata connect wenna bæ una — connection eka busy wela wage. Poddak inna, passe ayemath try karanna.",
+    tryAgain: "Ayemath try karanna",
+    dismiss: "Close karanna",
   },
 };
 
