@@ -40,9 +40,9 @@ export function ProductCard({
       initial={{ opacity: 0, y: 8 }}
       transition={{ duration: 0.25, ease: "easeOut" }}
     >
-      <Card className="flex h-full w-full max-w-sm flex-col overflow-hidden">
+      <Card className="flex h-full w-full max-w-sm flex-col overflow-hidden border-t-4 border-t-kapruka-yellow">
         {product.imageUrl && (
-          <div className="relative aspect-[4/3] w-full bg-muted">
+          <div className="relative aspect-4/3 w-full bg-muted">
             <Image
               alt={product.name}
               className="object-cover"
@@ -72,13 +72,17 @@ export function ProductCard({
               {product.deliveryInfo}
             </p>
           )}
-          <p className={product.inStock ? "text-primary text-xs" : "text-destructive text-xs"}>
-            {product.inStock ? "In stock" : "Out of stock"}
-          </p>
+          {product.inStock ? (
+            <span className="kapruka-surface-yellow inline-block rounded-full px-2 py-0.5 font-medium text-xs">
+              In stock
+            </span>
+          ) : (
+            <p className="text-destructive text-xs">Out of stock</p>
+          )}
         </CardContent>
         <CardFooter>
           <Button
-            className="w-full"
+            className={added ? "w-full" : "kapruka-btn-yellow w-full font-semibold"}
             disabled={!product.inStock}
             onClick={handleAdd}
             size="sm"

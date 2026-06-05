@@ -56,7 +56,7 @@ const PRODUCT_TOOLS = new Set([
 
 function ProductCardSkeleton() {
   return (
-    <div className="flex w-full max-w-sm flex-col overflow-hidden rounded-xl border border-primary/10 bg-card shadow-sm">
+    <div className="flex w-full max-w-sm flex-col overflow-hidden rounded-xl border border-border border-t-4 border-t-kapruka-yellow bg-card shadow-sm">
       <div className="aspect-[4/3] w-full animate-pulse bg-muted" />
       <div className="space-y-2 p-4">
         <div className="h-4 w-3/4 animate-pulse rounded bg-muted" />
@@ -70,9 +70,9 @@ function ProductCardSkeleton() {
 
 function ToolLoadingIndicator({ label }: { label: string }) {
   return (
-    <div className="flex items-center gap-2 text-primary">
-      <Loader size={14} />
-      <Shimmer className="text-sm">{`${label}…`}</Shimmer>
+    <div className="flex items-center gap-2">
+      <Loader className="text-kapruka-yellow" size={14} />
+      <Shimmer className="text-primary text-sm">{`${label}…`}</Shimmer>
     </div>
   );
 }
@@ -205,7 +205,7 @@ export function MessageRenderer({
     >
       {isAssistant && (
         <div className="mb-1 flex items-center gap-2">
-          <span className="flex size-7 items-center justify-center rounded-full bg-primary/10 text-primary">
+          <span className="flex size-7 items-center justify-center rounded-full bg-primary text-primary-foreground">
             <SparklesIcon className="size-3.5" />
           </span>
           <span className="font-medium text-primary text-xs">Kapruka Genie</span>
@@ -214,7 +214,7 @@ export function MessageRenderer({
       <MessageContent
         className={cn(
           isAssistant &&
-            "w-full max-w-full rounded-2xl rounded-tl-sm border border-primary/10 bg-card px-4 py-3 shadow-sm",
+            "w-full max-w-full rounded-2xl rounded-tl-sm border border-border border-l-4 border-l-primary bg-card px-4 py-3 shadow-sm",
           !isAssistant &&
             "rounded-2xl rounded-tr-sm bg-primary px-4 py-3 text-primary-foreground"
         )}

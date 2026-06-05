@@ -43,8 +43,8 @@ function CartItemImage({
   }
 
   return (
-    <div className="flex size-16 shrink-0 items-center justify-center rounded-lg border bg-primary/5 text-primary">
-      <GiftIcon className="size-6 opacity-60" />
+    <div className="kapruka-surface-yellow flex size-16 shrink-0 items-center justify-center rounded-lg border border-kapruka-yellow">
+      <GiftIcon className="size-6 text-primary" />
     </div>
   );
 }
@@ -91,7 +91,7 @@ export function CartDrawer({ language }: CartDrawerProps) {
               ) : (
                 items.map((item) => (
                   <div
-                    className="flex gap-3 rounded-xl border border-primary/10 bg-card p-3 shadow-sm"
+                    className="flex gap-3 rounded-xl border border-border border-l-4 border-l-kapruka-yellow bg-card p-3 shadow-sm"
                     key={item.productId}
                   >
                     <CartItemImage
@@ -162,7 +162,7 @@ export function CartDrawer({ language }: CartDrawerProps) {
                   </span>
                 </div>
                 <Button
-                  className="w-full"
+                  className="kapruka-btn-yellow w-full font-semibold"
                   onClick={() => setCheckoutStep("delivery")}
                   type="button"
                 >

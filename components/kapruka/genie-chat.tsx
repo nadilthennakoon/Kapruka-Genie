@@ -86,15 +86,16 @@ function GenieLoadingBubble() {
   return (
     <Message className="max-w-full" from="assistant">
       <div className="mb-1 flex items-center gap-2">
-        <span className="flex size-7 items-center justify-center rounded-full bg-primary/10 text-primary">
+        <span className="flex size-7 items-center justify-center rounded-full bg-primary text-primary-foreground">
           <Loader size={14} />
         </span>
         <Shimmer className="text-primary text-xs">Kapruka Genie is thinking…</Shimmer>
       </div>
-      <MessageContent className="w-full max-w-full rounded-2xl rounded-tl-sm border border-primary/10 bg-card px-4 py-3 shadow-sm">
-        <div className="flex items-center gap-2 text-muted-foreground text-sm">
-          <Loader className="text-primary" size={16} />
-          <span>Finding the best options for you…</span>
+      <MessageContent className="w-full max-w-full rounded-2xl rounded-tl-sm border border-border border-l-4 border-l-primary bg-card px-4 py-3 shadow-sm">
+        <div aria-hidden className="space-y-2.5">
+          <div className="h-3.5 w-[92%] animate-pulse rounded-md bg-muted" />
+          <div className="h-3.5 w-full animate-pulse rounded-md bg-muted" />
+          <div className="h-3.5 w-[78%] animate-pulse rounded-md bg-muted" />
         </div>
       </MessageContent>
     </Message>
@@ -257,15 +258,15 @@ export function GenieChat() {
           {isEmpty ? (
             <div className="flex min-h-[50dvh] flex-col items-center justify-center gap-6 px-2">
               <div className="space-y-3 text-center">
-                <div className="mx-auto flex size-16 items-center justify-center rounded-2xl bg-primary/10 text-primary shadow-sm">
-                  <GiftIcon className="size-8" />
+                <div className="kapruka-surface-yellow mx-auto flex size-16 items-center justify-center rounded-2xl shadow-sm">
+                  <GiftIcon className="size-8 text-primary" />
                 </div>
                 <div className="space-y-2">
                   <h2 className="font-semibold text-2xl text-primary tracking-tight">
                     Hi, I&apos;m Kapruka Genie
                   </h2>
                   <p className="mx-auto max-w-md text-muted-foreground text-sm leading-relaxed">
-                    Sri Lanka&apos;s largest online shop — cakes, flowers,
+                    Sri Lanka&apos;s largest online shop - cakes, flowers,
                     chocolates, groceries &amp; gifts with island-wide delivery.
                     Tell me what you need and I&apos;ll find it for you.
                   </p>
@@ -277,7 +278,7 @@ export function GenieChat() {
                   const Icon = category.icon;
                   return (
                     <button
-                      className="flex flex-col items-center gap-2 rounded-xl border border-primary/15 bg-card p-4 text-center shadow-sm transition-colors hover:border-primary/30 hover:bg-primary/5"
+                      className="flex flex-col items-center gap-2 rounded-xl border border-border border-t-4 border-t-kapruka-yellow bg-card p-4 text-center shadow-sm transition-shadow hover:shadow-md"
                       key={category.label}
                       onClick={() =>
                         handleCategoryStart(
@@ -287,8 +288,8 @@ export function GenieChat() {
                       }
                       type="button"
                     >
-                      <span className="flex size-10 items-center justify-center rounded-full bg-primary/10 text-primary">
-                        <Icon className="size-5" />
+                      <span className="bg-kapruka-purple flex size-10 items-center justify-center rounded-full">
+                        <Icon className="size-5 text-amber-50" />
                       </span>
                       <span className="font-medium text-primary text-sm">
                         {category.label}
@@ -366,13 +367,17 @@ export function GenieChat() {
 
       <div className="mx-auto w-full max-w-2xl px-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
         <PromptInput
-          className="rounded-2xl border-primary/15 shadow-md ring-primary/20 focus-within:ring-2"
+          className="rounded-2xl border-border shadow-md ring-primary/30 focus-within:ring-2"
           onSubmit={handleSubmit}
         >
           <PromptInputTextarea placeholder="Ask Kapruka Genie" />
           <PromptInputFooter>
             <PromptInputTools />
-            <PromptInputSubmit onStop={stop} status={status} />
+            <PromptInputSubmit
+              className="kapruka-btn-yellow"
+              onStop={stop}
+              status={status}
+            />
           </PromptInputFooter>
         </PromptInput>
       </div>

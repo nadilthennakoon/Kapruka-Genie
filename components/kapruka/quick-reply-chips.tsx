@@ -68,7 +68,7 @@ export function QuickReplyChips({
           const label = t(language, starter.key);
           return (
             <Suggestion
-              className="border-primary/25 bg-primary/5 text-primary hover:border-primary/40 hover:bg-primary/10"
+              className="kapruka-surface-yellow border-kapruka-yellow font-medium hover:opacity-90"
               key={starter.key}
               onClick={() =>
                 onSelect({ message: label, startJourney: starter.startJourney })
@@ -93,7 +93,7 @@ export function QuickReplyChips({
     >
       {chips.map((chip) => (
         <Suggestion
-          className="border-primary/25 bg-primary/5 text-primary hover:border-primary/40 hover:bg-primary/10"
+          className="kapruka-surface-yellow border-kapruka-yellow font-medium hover:opacity-90"
           key={`${chip.field}:${chip.value}`}
           onClick={() =>
             onSelect({
