@@ -8,7 +8,6 @@ import { CartDrawer } from "@/components/kapruka/cart-drawer";
 import { ChatTabs, type ChatTab } from "@/components/kapruka/chat-tabs";
 import { GenieChat } from "@/components/kapruka/genie-chat";
 import { GenieHistory } from "@/components/kapruka/genie-history";
-import { ThemeToggle } from "@/components/kapruka/theme-toggle";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useGuestChatMigration } from "@/hooks/use-guest-chat-migration";
@@ -260,7 +259,6 @@ export function GenieApp() {
               </SignInButton>
             )}
 
-            <ThemeToggle />
           </div>
         </div>
 
