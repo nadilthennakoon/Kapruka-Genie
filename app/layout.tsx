@@ -17,7 +17,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Kapruka Genie 🇱🇰",
+  title: "Kapruka Genie",
   description:
     "AI shopping concierge for gifts, cakes, flowers and more — delivered across Sri Lanka.",
 };
