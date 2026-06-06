@@ -57,7 +57,7 @@ const PRODUCT_TOOLS = new Set([
 function ProductCardSkeleton() {
   return (
     <div className="flex w-full max-w-sm flex-col overflow-hidden rounded-xl border border-border border-t-4 border-t-kapruka-yellow bg-card shadow-sm">
-      <div className="aspect-[4/3] w-full animate-pulse bg-muted" />
+      <div className="aspect-4/3 w-full animate-pulse bg-muted" />
       <div className="space-y-2 p-4">
         <div className="h-4 w-3/4 animate-pulse rounded bg-muted" />
         <div className="h-3 w-full animate-pulse rounded bg-muted" />
@@ -208,7 +208,7 @@ export function MessageRenderer({
           <span className="flex size-7 items-center justify-center rounded-full bg-kapruka-purple text-primary-foreground">
             <SparklesIcon className="size-3.5" />
           </span>
-          <span className="font-medium text-kapruka-yellow text-xs">
+          <span className="font-medium text-kapruka-purple text-xs">
             Kapruka Genie
           </span>
         </div>

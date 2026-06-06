@@ -75,7 +75,7 @@ function GenieLoadingBubble() {
         <span className="flex size-7 items-center justify-center rounded-full bg-kapruka-purple text-primary-foreground">
           <Loader size={14} />
         </span>
-        <Shimmer className="text-kapruka-yellow text-xs">
+        <Shimmer className="text-kapruka-purple text-xs">
           Kapruka Genie is thinking…
         </Shimmer>
       </div>
@@ -136,7 +136,7 @@ function GenieHero() {
         </div>
         <div className="space-y-2 text-center">
           <h2 className="font-semibold text-2xl text-foreground tracking-tight sm:text-3xl">
-            Hi! I&apos;m Kapruka Genie
+            Hi, I&apos;m Kapruka Genie
           </h2>
           <p className="mx-auto max-w-md text-muted-foreground text-sm leading-relaxed">
             Sri Lanka&apos;s trusted shopping concierge - cakes, flowers,

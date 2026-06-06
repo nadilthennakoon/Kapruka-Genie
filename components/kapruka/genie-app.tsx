@@ -1,15 +1,12 @@
 "use client";
 
-import {
-  PlusIcon,
-  SettingsIcon,
-  ShoppingCartIcon,
-} from "lucide-react";
+import { PlusIcon, ShoppingCartIcon } from "lucide-react";
 import { useState } from "react";
 import { CartDrawer } from "@/components/kapruka/cart-drawer";
 import { ChatTabs, type ChatTab } from "@/components/kapruka/chat-tabs";
 import { GenieChat } from "@/components/kapruka/genie-chat";
 import { GenieHistory } from "@/components/kapruka/genie-history";
+import { ThemeToggle } from "@/components/kapruka/theme-toggle";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useCartStore } from "@/stores/use-cart-store";
@@ -66,14 +63,7 @@ export function GenieApp() {
               <span className="hidden text-sm sm:inline">New</span>
             </Button>
 
-            <Button
-              aria-label="Settings"
-              className="kapruka-header-pill size-9 rounded-full shadow-none"
-              size="icon"
-              variant="ghost"
-            >
-              <SettingsIcon className="size-4" />
-            </Button>
+            <ThemeToggle />
           </div>
         </div>
 

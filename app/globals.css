@@ -52,28 +52,28 @@
 }
 
 :root {
-  /* Kapruka dual brand — keep purple and yellow separate */
-  --kapruka-purple: oklch(0.42 0.18 308);
-  --kapruka-yellow: oklch(0.87 0.17 90);
+  /* Kapruka dual brand — light theme (default) */
+  --kapruka-purple: oklch(0.44 0.19 308);
+  --kapruka-yellow: oklch(0.86 0.17 90);
   --kapruka-yellow-foreground: oklch(0.28 0.05 75);
 
-  --background: oklch(0.99 0 0);
-  --foreground: oklch(0.2 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.2 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.2 0 0);
+  --background: oklch(0.985 0.008 285);
+  --foreground: oklch(0.22 0.02 285);
+  --card: oklch(1 0.003 285);
+  --card-foreground: oklch(0.22 0.02 285);
+  --popover: oklch(1 0.003 285);
+  --popover-foreground: oklch(0.22 0.02 285);
   --primary: var(--kapruka-purple);
   --primary-foreground: oklch(0.99 0 0);
-  --secondary: oklch(0.96 0 0);
-  --secondary-foreground: oklch(0.25 0 0);
-  --muted: oklch(0.96 0 0);
-  --muted-foreground: oklch(0.5 0 0);
+  --secondary: oklch(0.965 0.01 285);
+  --secondary-foreground: oklch(0.28 0.02 285);
+  --muted: oklch(0.955 0.012 285);
+  --muted-foreground: oklch(0.48 0.02 285);
   --accent: var(--kapruka-yellow);
   --accent-foreground: var(--kapruka-yellow-foreground);
   --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.9 0 0);
-  --input: oklch(0.9 0 0);
+  --border: oklch(0.9 0.012 285);
+  --input: oklch(0.93 0.01 285);
   --ring: var(--kapruka-purple);
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
@@ -152,9 +152,18 @@
     background: var(--kapruka-yellow);
   }
 
-  /* Deep charcoal chat canvas */
+  /* Chat canvas — adapts per theme */
   .kapruka-chat-surface {
     background: var(--background);
+  }
+
+  :root:not(.dark) .kapruka-chat-surface {
+    background: linear-gradient(
+      180deg,
+      color-mix(in oklch, var(--kapruka-yellow) 16%, var(--background)) 0%,
+      color-mix(in oklch, var(--kapruka-purple) 4%, var(--background)) 18%,
+      var(--background) 40%
+    );
   }
 
   /* Radial purple glow behind hero logo */
@@ -175,6 +184,15 @@
       transparent 72%
     );
     pointer-events: none;
+  }
+
+  :root:not(.dark) .kapruka-hero-glow::before {
+    background: radial-gradient(
+      ellipse 55% 50% at 50% 50%,
+      color-mix(in oklch, var(--kapruka-purple) 20%, transparent) 0%,
+      color-mix(in oklch, var(--kapruka-yellow) 14%, transparent) 38%,
+      transparent 72%
+    );
   }
 
   /* Pill-shaped chat input bar */
@@ -229,6 +247,45 @@
   .kapruka-chip:hover {
     border-color: color-mix(in oklch, var(--kapruka-purple) 40%, transparent);
     background: color-mix(in oklch, var(--kapruka-purple) 12%, var(--card));
+  }
+
+  :root:not(.dark) .kapruka-chip {
+    background: oklch(1 0.002 285);
+    border-color: oklch(0.9 0.015 285);
+    color: oklch(0.3 0.03 285);
+    box-shadow: 0 1px 3px oklch(0.2 0.02 285 / 6%);
+  }
+
+  :root:not(.dark) .kapruka-chip:hover {
+    border-color: color-mix(in oklch, var(--kapruka-purple) 35%, transparent);
+    background: color-mix(in oklch, var(--kapruka-purple) 6%, white);
+    box-shadow: 0 2px 8px color-mix(in oklch, var(--kapruka-purple) 10%, transparent);
+  }
+
+  :root:not(.dark) .kapruka-input-pill [data-slot="input-group"] {
+    background: oklch(1 0.002 285);
+    border-color: oklch(0.9 0.015 285);
+    box-shadow:
+      0 1px 3px oklch(0.2 0.02 285 / 6%),
+      0 0 0 1px color-mix(in oklch, var(--kapruka-purple) 6%, transparent);
+  }
+
+  :root:not(.dark) .kapruka-input-pill [data-slot="input-group"]:focus-within {
+    border-color: color-mix(in oklch, var(--kapruka-purple) 35%, transparent);
+    box-shadow:
+      0 4px 16px color-mix(in oklch, var(--kapruka-purple) 12%, transparent),
+      0 0 0 1px color-mix(in oklch, var(--kapruka-purple) 20%, transparent);
+  }
+
+  :root:not(.dark) .kapruka-header-pill {
+    background: oklch(1 0.002 285);
+    border-color: oklch(0.9 0.015 285);
+    box-shadow: 0 1px 3px oklch(0.2 0.02 285 / 5%);
+  }
+
+  :root:not(.dark) .kapruka-header-pill:hover {
+    border-color: color-mix(in oklch, var(--kapruka-purple) 30%, transparent);
+    background: color-mix(in oklch, var(--kapruka-purple) 5%, white);
   }
 
   /* Purple circular send button */
