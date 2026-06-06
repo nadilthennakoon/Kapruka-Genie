@@ -57,7 +57,7 @@ const PRODUCT_TOOLS = new Set([
 function ProductCardSkeleton() {
   return (
     <div className="flex w-full max-w-sm flex-col overflow-hidden rounded-xl border border-border border-t-4 border-t-kapruka-yellow bg-card shadow-sm">
-      <div className="aspect-[4/3] w-full animate-pulse bg-muted" />
+      <div className="aspect-4/3 w-full animate-pulse bg-muted" />
       <div className="space-y-2 p-4">
         <div className="h-4 w-3/4 animate-pulse rounded bg-muted" />
         <div className="h-3 w-full animate-pulse rounded bg-muted" />
@@ -205,18 +205,20 @@ export function MessageRenderer({
     >
       {isAssistant && (
         <div className="mb-1 flex items-center gap-2">
-          <span className="flex size-7 items-center justify-center rounded-full bg-primary text-primary-foreground">
+          <span className="flex size-7 items-center justify-center rounded-full bg-kapruka-purple text-primary-foreground">
             <SparklesIcon className="size-3.5" />
           </span>
-          <span className="font-medium text-primary text-xs">Kapruka Genie</span>
+          <span className="font-medium text-kapruka-purple text-xs">
+            Kapruka Genie
+          </span>
         </div>
       )}
       <MessageContent
         className={cn(
           isAssistant &&
-            "w-full max-w-full rounded-2xl rounded-tl-sm border border-border border-l-4 border-l-primary bg-card px-4 py-3 shadow-sm",
+            "w-full max-w-full rounded-2xl rounded-tl-sm border border-border/60 border-l-4 border-l-kapruka-purple bg-card/80 px-4 py-3 backdrop-blur-sm",
           !isAssistant &&
-            "rounded-2xl rounded-tr-sm bg-primary px-4 py-3 text-primary-foreground"
+            "rounded-2xl rounded-tr-sm bg-kapruka-purple px-4 py-3 text-primary-foreground"
         )}
       >
         {message.parts.map((part, index) => {

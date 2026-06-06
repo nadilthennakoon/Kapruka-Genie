@@ -5,7 +5,8 @@ import {
   DefaultChatTransport,
   lastAssistantMessageIsCompleteWithToolCalls,
 } from "ai";
-import { AlertTriangleIcon, CakeIcon, Flower2Icon, GiftIcon } from "lucide-react";
+import { AlertTriangleIcon, ArrowUpIcon, SquareIcon } from "lucide-react";
+import Image from "next/image";
 import { useCallback, useMemo, useState } from "react";
 import {
   Conversation,
@@ -20,14 +21,13 @@ import {
 import { Shimmer } from "@/components/ai-elements/shimmer";
 import {
   PromptInput,
-  PromptInputFooter,
   type PromptInputMessage,
   PromptInputSubmit,
   PromptInputTextarea,
-  PromptInputTools,
 } from "@/components/ai-elements/prompt-input";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { MessageRenderer } from "@/components/kapruka/message-renderer";
 import {
   type ChipSelection,
@@ -43,6 +43,7 @@ import {
 import { useCartStore } from "@/stores/use-cart-store";
 import { useShoppingStore } from "@/stores/use-shopping-store";
 import type { Product, ShoppingState } from "@/lib/types/shopping";
+import { cn } from "@/lib/utils";
 
 interface AddToCartInput {
   product_id: string;
@@ -52,21 +53,6 @@ interface AddToCartInput {
   image_url?: string;
   quantity?: number;
 }
-
-const CATEGORY_STARTERS = [
-  { icon: CakeIcon, label: "Order a cake", message: "Show me birthday cakes" },
-  {
-    icon: Flower2Icon,
-    label: "Send flowers",
-    message: "Show me flower bouquets",
-  },
-  {
-    icon: GiftIcon,
-    label: "Find a gift",
-    message: "I need a gift",
-    startJourney: "gift" as const,
-  },
-];
 
 function buildShoppingStateSnapshot(): Partial<ShoppingState> {
   const shopping = useShoppingStore.getState();
@@ -86,16 +72,18 @@ function GenieLoadingBubble() {
   return (
     <Message className="max-w-full" from="assistant">
       <div className="mb-1 flex items-center gap-2">
-        <span className="flex size-7 items-center justify-center rounded-full bg-primary text-primary-foreground">
+        <span className="flex size-7 items-center justify-center rounded-full bg-kapruka-purple text-primary-foreground">
           <Loader size={14} />
         </span>
-        <Shimmer className="text-primary text-xs">Kapruka Genie is thinking…</Shimmer>
+        <Shimmer className="text-kapruka-purple text-xs">
+          Kapruka Genie is thinking…
+        </Shimmer>
       </div>
-      <MessageContent className="w-full max-w-full rounded-2xl rounded-tl-sm border border-border border-l-4 border-l-primary bg-card px-4 py-3 shadow-sm">
+      <MessageContent className="w-full max-w-full rounded-2xl rounded-tl-sm border border-border/60 border-l-4 border-l-kapruka-purple bg-card/80 px-4 py-3 backdrop-blur-sm">
         <div aria-hidden className="space-y-2.5">
-          <div className="h-3.5 w-[92%] animate-pulse rounded-md bg-muted" />
-          <div className="h-3.5 w-full animate-pulse rounded-md bg-muted" />
-          <div className="h-3.5 w-[78%] animate-pulse rounded-md bg-muted" />
+          <div className="h-3.5 w-[92%] animate-pulse rounded-md bg-muted/60" />
+          <div className="h-3.5 w-full animate-pulse rounded-md bg-muted/60" />
+          <div className="h-3.5 w-[78%] animate-pulse rounded-md bg-muted/60" />
         </div>
       </MessageContent>
     </Message>
@@ -130,6 +118,34 @@ function shouldShowLoadingBubble(
   );
 
   return !hasVisibleText && !hasCompletedToolOutput;
+}
+
+function GenieHero() {
+  return (
+    <div className="flex w-full flex-col items-center gap-8 overflow-hidden px-2 py-6">
+      <div className="kapruka-hero-glow flex w-full max-w-sm flex-col items-center gap-5">
+        <div className="relative flex size-28 items-center justify-center overflow-hidden rounded-3xl border border-border/50 bg-card/60 p-4 shadow-lg backdrop-blur-sm sm:size-32">
+          <Image
+            alt="Kapruka Genie"
+            className="object-contain"
+            fill
+            sizes="128px"
+            src="/logo.png"
+            unoptimized
+          />
+        </div>
+        <div className="space-y-2 text-center">
+          <h2 className="font-semibold text-2xl text-foreground tracking-tight sm:text-3xl">
+            Hi, I&apos;m Kapruka Genie
+          </h2>
+          <p className="mx-auto max-w-md text-muted-foreground text-sm leading-relaxed">
+            Sri Lanka&apos;s trusted shopping concierge - cakes, flowers,
+            groceries &amp; gifts with island-wide delivery.
+          </p>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 export function GenieChat() {
@@ -230,16 +246,6 @@ export function GenieChat() {
     [send]
   );
 
-  const handleCategoryStart = useCallback(
-    (message: string, startJourney?: ChipSelection["startJourney"]) => {
-      if (startJourney) {
-        useShoppingStore.getState().setJourney(journeyStartState(startJourney));
-      }
-      send(message);
-    },
-    [send]
-  );
-
   const handleSubmit = useCallback(
     (message: PromptInputMessage) => {
       send(message.text ?? "");
@@ -250,62 +256,26 @@ export function GenieChat() {
   const isEmpty = messages.length === 0;
   const showLoadingBubble = shouldShowLoadingBubble(status, messages);
   const lastMessageId = messages.at(-1)?.id;
-
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <Conversation>
-        <ConversationContent className="mx-auto w-full max-w-2xl">
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+      <Conversation className="min-w-0 overflow-x-hidden">
+        <ConversationContent
+          className={cn(
+            "mx-auto w-full min-w-0 max-w-3xl overflow-x-hidden",
+            isEmpty && "flex flex-1 flex-col items-center justify-center gap-6"
+          )}
+        >
           {isEmpty ? (
-            <div className="flex min-h-[50dvh] flex-col items-center justify-center gap-6 px-2">
-              <div className="space-y-3 text-center">
-                <div className="kapruka-surface-yellow mx-auto flex size-16 items-center justify-center rounded-2xl shadow-sm">
-                  <GiftIcon className="size-8 text-primary" />
-                </div>
-                <div className="space-y-2">
-                  <h2 className="font-semibold text-2xl text-primary tracking-tight">
-                    Hi, I&apos;m Kapruka Genie
-                  </h2>
-                  <p className="mx-auto max-w-md text-muted-foreground text-sm leading-relaxed">
-                    Sri Lanka&apos;s largest online shop - cakes, flowers,
-                    chocolates, groceries &amp; gifts with island-wide delivery.
-                    Tell me what you need and I&apos;ll find it for you.
-                  </p>
-                </div>
-              </div>
-
-              <div className="grid w-full max-w-lg grid-cols-1 gap-2 sm:grid-cols-3">
-                {CATEGORY_STARTERS.map((category) => {
-                  const Icon = category.icon;
-                  return (
-                    <button
-                      className="flex flex-col items-center gap-2 rounded-xl border border-border border-t-4 border-t-kapruka-yellow bg-card p-4 text-center shadow-sm transition-shadow hover:shadow-md"
-                      key={category.label}
-                      onClick={() =>
-                        handleCategoryStart(
-                          category.message,
-                          category.startJourney
-                        )
-                      }
-                      type="button"
-                    >
-                      <span className="bg-kapruka-purple flex size-10 items-center justify-center rounded-full">
-                        <Icon className="size-5 text-amber-50" />
-                      </span>
-                      <span className="font-medium text-primary text-sm">
-                        {category.label}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* <QuickReplyChips
+            <>
+              <GenieHero />
+              <QuickReplyChips
                 journey={journey}
                 language={language}
                 onSelect={handleChipSelect}
                 showStarters
-              /> */}
-            </div>
+                variant="cloud"
+              />
+            </>
           ) : (
             <>
               {messages.map((message) => (
@@ -320,11 +290,11 @@ export function GenieChat() {
             </>
           )}
         </ConversationContent>
-        <ConversationScrollButton />
+        <ConversationScrollButton className="border-border/60 bg-card/90 backdrop-blur-sm" />
       </Conversation>
 
       {showError && (
-        <div className="mx-auto w-full max-w-2xl px-4 pb-2">
+        <div className="mx-auto w-full max-w-3xl px-4 pb-2">
           <Alert role="alert" variant="destructive">
             <AlertTriangleIcon />
             <AlertTitle>{t(language, "errorTitle")}</AlertTitle>
@@ -354,31 +324,41 @@ export function GenieChat() {
         </div>
       )}
 
-      {isEmpty && (
-        <div className="mx-auto w-full max-w-2xl">
+      {!isEmpty && (
+        <div className="mx-auto w-full max-w-3xl">
           <QuickReplyChips
             journey={journey}
             language={language}
             onSelect={handleChipSelect}
-            showStarters
           />
         </div>
       )}
 
-      <div className="mx-auto w-full max-w-2xl px-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+      <div className="mx-auto w-full min-w-0 max-w-3xl px-4 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
         <PromptInput
-          className="rounded-2xl border-border shadow-md ring-primary/30 focus-within:ring-2"
+          className="kapruka-input-pill"
           onSubmit={handleSubmit}
         >
-          <PromptInputTextarea placeholder="Ask Kapruka Genie" />
-          <PromptInputFooter>
-            <PromptInputTools />
+          <PromptInputTextarea
+            className="min-w-0 text-sm"
+            placeholder="Ask Kapruka Genie"
+            rows={1}
+          />
+          <div className="flex shrink-0 items-center pr-1">
             <PromptInputSubmit
-              className="kapruka-btn-yellow"
+              className="kapruka-btn-send size-9"
               onStop={stop}
               status={status}
-            />
-          </PromptInputFooter>
+            >
+              {status === "submitted" ? (
+                <Spinner className="size-4" />
+              ) : status === "streaming" ? (
+                <SquareIcon className="size-3.5" />
+              ) : (
+                <ArrowUpIcon className="size-4" />
+              )}
+            </PromptInputSubmit>
+          </div>
         </PromptInput>
       </div>
     </div>
