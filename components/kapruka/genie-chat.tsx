@@ -138,8 +138,9 @@ function GenieHero() {
             Hi, I&apos;m Kapruka Genie
           </h2>
           <p className="mx-auto max-w-md text-muted-foreground text-sm leading-relaxed">
-            Sri Lanka&apos;s trusted shopping concierge - cakes, flowers,
-            groceries &amp; gifts with island-wide delivery.
+          Sri Lanka&apos;s largest online shop - cakes, flowers,
+          chocolates, groceries &amp; gifts with island-wide delivery.
+          Tell me what you need and I&apos;ll find it for you.
           </p>
         </div>
       </div>

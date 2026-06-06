@@ -40,7 +40,7 @@ export function ProductCard({
       initial={{ opacity: 0, y: 8 }}
       transition={{ duration: 0.25, ease: "easeOut" }}
     >
-      <Card className="flex h-full w-full max-w-sm flex-col overflow-hidden border-t-4 border-t-kapruka-yellow">
+      <Card className="flex h-full w-full max-w-sm flex-col overflow-hidden">
         {product.imageUrl && (
           <div className="relative aspect-4/3 w-full bg-muted">
             <Image
