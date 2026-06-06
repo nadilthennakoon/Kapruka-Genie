@@ -190,7 +190,7 @@ export function GenieApp() {
       <div className="flex shrink-0 flex-col">
         <div className="flex items-center justify-between gap-3 px-4 py-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
           <div className="min-w-0 shrink">
-            <div className="inline-flex max-w-full items-center rounded-lg bg-kapruka-purple px-2 py-1 shadow-sm sm:px-2.5 sm:py-1.5">
+            <div className="inline-flex max-w-full items-center rounded-md bg-kapruka-purple px-2.5 py-1 shadow-sm sm:px-3 sm:py-1.5">
               <Image
                 alt="Kapruka Genie"
                 className="h-5 w-auto max-w-[5rem] object-contain object-left sm:h-[1.375rem] sm:max-w-[5.75rem] md:h-6 md:max-w-[6.5rem]"
