@@ -3,6 +3,7 @@
 import { SignInButton, useAuth, UserButton } from "@clerk/nextjs";
 import type { UIMessage } from "ai";
 import { PlusIcon, ShoppingCartIcon } from "lucide-react";
+import Image from "next/image";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CartDrawer } from "@/components/kapruka/cart-drawer";
 import { ChatTabs, type ChatTab } from "@/components/kapruka/chat-tabs";
@@ -188,9 +189,22 @@ export function GenieApp() {
     <div className="kapruka-chat-surface flex h-dvh flex-col overflow-hidden text-foreground">
       <div className="flex shrink-0 flex-col">
         <div className="flex items-center justify-between gap-3 px-4 py-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
-          <h1 className="font-semibold text-base text-kapruka-purple tracking-tight sm:text-lg">
-            Kapruka Genie
-          </h1>
+          <div className="min-w-0 shrink">
+            <div
+              className="inline-flex max-w-full items-center rounded-lg px-2 py-1 shadow-sm sm:px-2.5 sm:py-1.5"
+              style={{ backgroundColor: "#402970" }}
+            >
+              <Image
+                alt="Kapruka Genie"
+                className="h-5 w-auto max-w-[5rem] object-contain object-left sm:h-[1.375rem] sm:max-w-[5.75rem] md:h-6 md:max-w-[6.5rem]"
+                height={24}
+                priority
+                src="/main-logo.png"
+                unoptimized
+                width={104}
+              />
+            </div>
+          </div>
 
           <div className="flex items-center gap-2">
             <Button
