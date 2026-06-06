@@ -19,7 +19,7 @@ export function ProductCarousel({ products }: ProductCarouselProps) {
 
   return (
     <Carousel aria-label="Recommended products" className="w-full max-w-full">
-      <CarouselContent className="p-2">
+      <CarouselContent className="p-1">
         {products.map((product, index) => (
           <CarouselItem
             className="basis-full sm:basis-1/2 lg:basis-1/3"
