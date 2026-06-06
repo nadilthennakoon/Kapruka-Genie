@@ -1,13 +1,19 @@
 "use client";
 
-import type { ReactNode } from "react";
-import type { DynamicToolUIPart, ToolUIPart, UIMessage } from "ai";
+import { useEffect, type ReactNode } from "react";
+import type { ChatStatus, DynamicToolUIPart, ToolUIPart, UIMessage } from "ai";
 import { getToolName, isToolUIPart } from "ai";
+import { Loader } from "@/components/ai-elements/loader";
 import {
   Message,
   MessageContent,
   MessageResponse,
 } from "@/components/ai-elements/message";
+import {
+  Reasoning,
+  ReasoningContent,
+  ReasoningTrigger,
+} from "@/components/ai-elements/reasoning";
 import { Shimmer } from "@/components/ai-elements/shimmer";
 import type { KaprukaToolName } from "@/lib/ai/tool-names";
 import {
@@ -17,19 +23,17 @@ import {
   parseProduct,
   parseSearchResults,
 } from "@/lib/kapruka/parsers";
-import { useShoppingStore } from "@/stores/use-shopping-store";
+import { cn } from "@/lib/utils";
+import { useCartStore } from "@/stores/use-cart-store";
+import type { OrderResult } from "@/lib/types/shopping";
+import { SparklesIcon } from "lucide-react";
 import { DeliveryQuoteCard } from "./delivery-quote-card";
 import { OrderSuccess } from "./order-success";
 import { OrderTimelineView } from "./order-timeline";
 import { ProductCard } from "./product-card";
-import { ProductCarousel } from "./product-carousel";
+import { ProductGrid } from "./product-grid";
 
 type ToolPart = ToolUIPart | DynamicToolUIPart;
-
-interface ToolRendererContext {
-  label: string;
-  language: ReturnType<typeof useShoppingStore.getState>["language"];
-}
 
 const TOOL_LABELS: Record<string, string> = {
   kapruka_search_products: "Searching products",
@@ -52,46 +56,71 @@ const PRODUCT_TOOLS = new Set([
 
 function ProductCardSkeleton() {
   return (
-    <div className="flex w-full max-w-sm flex-col overflow-hidden rounded-xl border bg-card">
-      <div className="aspect-[4/3] w-full animate-pulse bg-muted" />
-      <div className="space-y-2 p-4">
+    <div className="flex w-full min-w-0 flex-row gap-3 overflow-hidden rounded-xl border border-border border-l-4 border-l-kapruka-yellow bg-card p-3 shadow-sm">
+      <div className="size-20 shrink-0 animate-pulse rounded-lg bg-muted sm:size-24" />
+      <div className="min-w-0 flex-1 space-y-2 py-0.5">
         <div className="h-4 w-3/4 animate-pulse rounded bg-muted" />
         <div className="h-3 w-full animate-pulse rounded bg-muted" />
         <div className="h-4 w-1/3 animate-pulse rounded bg-muted" />
-        <div className="mt-3 h-8 w-full animate-pulse rounded bg-muted" />
+        <div className="h-8 w-full animate-pulse rounded bg-muted sm:w-28" />
       </div>
+    </div>
+  );
+}
+
+function ToolLoadingIndicator({ label }: { label: string }) {
+  return (
+    <div className="flex items-center gap-2">
+      <Loader className="text-kapruka-yellow" size={14} />
+      <Shimmer className="text-primary text-sm">{`${label}…`}</Shimmer>
     </div>
   );
 }
 
 function ProductLoadingSkeleton({ label }: { label: string }) {
   return (
-    <div className="space-y-2">
-      <Shimmer className="text-sm">{`${label}…`}</Shimmer>
-      <div className="flex gap-3 overflow-hidden">
+    <div className="space-y-3">
+      <ToolLoadingIndicator label={label} />
+      <div className="flex w-full min-w-0 flex-col gap-3">
         {[0, 1, 2].map((i) => (
-          <div className="shrink-0 basis-full sm:basis-1/2 lg:basis-1/3" key={i}>
-            <ProductCardSkeleton />
-          </div>
+          <ProductCardSkeleton key={i} />
         ))}
       </div>
     </div>
   );
 }
 
+const clearedOrders = new Set<string>();
+
+function OrderSuccessTool({
+  order,
+  orderKey,
+}: {
+  order: OrderResult;
+  orderKey: string;
+}) {
+  useEffect(() => {
+    if (clearedOrders.has(orderKey)) {
+      return;
+    }
+    clearedOrders.add(orderKey);
+    useCartStore.getState().clearCart();
+  }, [orderKey]);
+
+  return <OrderSuccess order={order} />;
+}
+
 const toolRenderers: Partial<
-  Record<KaprukaToolName, (part: ToolPart, ctx: ToolRendererContext) => ReactNode>
+  Record<KaprukaToolName, (part: ToolPart) => ReactNode>
 > = {
-  kapruka_search_products: (part, ctx) => {
+  kapruka_search_products: (part) => {
     const products = parseSearchResults(part.output).slice(0, 5);
-    return (
-      <ProductCarousel language={ctx.language} products={products} />
-    );
+    return <ProductGrid products={products} />;
   },
-  kapruka_get_product: (part, ctx) => {
+  kapruka_get_product: (part) => {
     const product = parseProduct(part.output);
     if (!product) return null;
-    return <ProductCard expanded language={ctx.language} product={product} />;
+    return <ProductCard expanded product={product} />;
   },
   kapruka_check_delivery: (part) => {
     const quote = parseDeliveryQuote(part.output);
@@ -101,7 +130,8 @@ const toolRenderers: Partial<
   kapruka_create_order: (part) => {
     const order = parseOrderResult(part.output);
     if (!order) return null;
-    return <OrderSuccess order={order} />;
+    const orderKey = order.orderNumber || part.toolCallId;
+    return <OrderSuccessTool order={order} orderKey={orderKey} />;
   },
   kapruka_track_order: (part) => {
     const timeline = parseOrderTimeline(part.output);
@@ -111,13 +141,11 @@ const toolRenderers: Partial<
 };
 
 function ToolPartView({ part }: { part: ToolPart }) {
-  const language = useShoppingStore((s) => s.language);
   const name = getToolName(part);
   const renderer = toolRenderers[name as KaprukaToolName];
-  const ctx = { label: toolLabel(name), language };
 
   if (renderer && part.state === "output-available") {
-    return <>{renderer(part, ctx)}</>;
+    return <>{renderer(part)}</>;
   }
 
   if (part.state === "output-error") {
@@ -136,37 +164,89 @@ function ToolPartView({ part }: { part: ToolPart }) {
     );
   }
 
-  // Loading: show product skeletons for catalog tools, a shimmer label otherwise.
   if (PRODUCT_TOOLS.has(name)) {
     return <ProductLoadingSkeleton label={toolLabel(name)} />;
   }
 
-  return <Shimmer className="text-sm">{`${toolLabel(name)}…`}</Shimmer>;
+  return <ToolLoadingIndicator label={toolLabel(name)} />;
+}
+
+function getLastTextPartIndex(parts: UIMessage["parts"]): number {
+  for (let i = parts.length - 1; i >= 0; i--) {
+    if (parts[i].type === "text") {
+      return i;
+    }
+  }
+  return -1;
 }
 
 export interface MessageRendererProps {
   message: UIMessage;
+  status?: ChatStatus;
+  isLastMessage?: boolean;
 }
 
-export function MessageRenderer({ message }: MessageRendererProps) {
+export function MessageRenderer({
+  message,
+  status,
+  isLastMessage = false,
+}: MessageRendererProps) {
+  const isAssistant = message.role === "assistant";
+  const isStreaming =
+    isLastMessage && isAssistant && status === "streaming";
+  const lastTextPartIndex = getLastTextPartIndex(message.parts);
+
   return (
-    <Message from={message.role}>
-      <MessageContent>
+    <Message
+      className={cn(isAssistant ? "max-w-full" : undefined)}
+      from={message.role}
+    >
+      {isAssistant && (
+        <div className="mb-1 flex items-center gap-2">
+          <span className="flex size-7 items-center justify-center rounded-full bg-kapruka-purple text-primary-foreground">
+            <SparklesIcon className="size-3.5" />
+          </span>
+          <span className="font-medium text-kapruka-purple text-xs">
+            Kapruka Genie
+          </span>
+        </div>
+      )}
+      <MessageContent
+        className={cn(
+          isAssistant &&
+            "w-full max-w-full rounded-2xl rounded-tl-sm border border-border/60 border-l-4 border-l-kapruka-purple bg-card/80 px-4 py-3 backdrop-blur-sm",
+          !isAssistant &&
+            "rounded-2xl rounded-tr-sm bg-kapruka-purple px-4 py-3 text-primary-foreground"
+        )}
+      >
         {message.parts.map((part, index) => {
           const key = `${message.id}-${index}`;
 
           if (part.type === "text") {
-            return <MessageResponse key={key}>{part.text}</MessageResponse>;
-          }
-
-          if (part.type === "reasoning" && part.text) {
             return (
-              <p
-                className="text-muted-foreground text-xs italic"
+              <MessageResponse
+                isAnimating={isStreaming && index === lastTextPartIndex}
                 key={key}
               >
                 {part.text}
-              </p>
+              </MessageResponse>
+            );
+          }
+
+          if (part.type === "reasoning" && part.text) {
+            const reasoningStreaming =
+              isStreaming &&
+              index === message.parts.length - 1 &&
+              part.state === "streaming";
+
+            return (
+              <Reasoning
+                isStreaming={reasoningStreaming}
+                key={key}
+              >
+                <ReasoningTrigger />
+                <ReasoningContent>{part.text}</ReasoningContent>
+              </Reasoning>
             );
           }
 

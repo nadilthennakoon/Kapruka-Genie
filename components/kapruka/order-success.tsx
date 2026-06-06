@@ -28,7 +28,7 @@ export function OrderSuccess({ order }: { order: OrderResult }) {
             </p>
           )}
           {order.paymentUrl ? (
-            <Button asChild className="w-full">
+            <Button asChild className="kapruka-btn-yellow w-full font-semibold">
               <a
                 href={order.paymentUrl}
                 rel="noopener noreferrer"

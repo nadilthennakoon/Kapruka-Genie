@@ -6,6 +6,7 @@ const nextConfig: NextConfig = {
       { protocol: "https", hostname: "www.kapruka.com" },
       { protocol: "https", hostname: "kapruka.com" },
       { protocol: "https", hostname: "*.kapruka.com" },
+      { protocol: "https", hostname: "static2.kapruka.com" },
     ],
   },
 };

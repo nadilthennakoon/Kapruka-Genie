@@ -1,4 +1,11 @@
-import { convertToModelMessages, stepCountIs, streamText, type UIMessage } from "ai";
+import {
+  convertToModelMessages,
+  stepCountIs,
+  streamText,
+  tool,
+  type UIMessage,
+} from "ai";
+import { z } from "zod";
 import { getGenieModel } from "@/lib/ai/model";
 import { loadKaprukaTools } from "@/lib/ai/mcp-client";
 import { buildSystemPrompt } from "@/lib/ai/system-prompt";
@@ -32,16 +39,44 @@ interface ChatRequestBody {
   messages: UIMessage[];
   shoppingState?: Partial<ShoppingState>;
   sessionId?: string;
+  conversationId?: string;
 }
+
+/**
+ * Client-side cart tool. It has NO `execute`, so the AI SDK forwards the call to
+ * the browser, where `GenieChat`'s `onToolCall` adds the product to the Zustand
+ * cart (skipping items already present) and returns the result. This lets the
+ * agent guarantee a product is in the cart before guiding the user to checkout
+ * or calling `kapruka_create_order`.
+ */
+const addToCartTool = tool({
+  description:
+    "Add a product to the customer's shopping cart before checkout/order. " +
+    "Only call this for a product the customer wants to buy that is NOT already " +
+    "in the cart (the current cart contents are listed in the shopping state). " +
+    "Provide the product's catalog id, name, price, and currency.",
+  inputSchema: z.object({
+    product_id: z.string().describe("The catalog product id."),
+    name: z.string().describe("The product display name."),
+    price: z.number().describe("Unit price as a number, e.g. 4500."),
+    currency: z.string().describe("Currency code, usually 'LKR'."),
+    image_url: z.string().optional().describe("Product image URL, if known."),
+    quantity: z
+      .number()
+      .optional()
+      .describe("Quantity to add. Defaults to 1 if omitted."),
+  }),
+});
 
 export async function POST(req: Request) {
   const errorId = newErrorId();
   let messages: UIMessage[];
   let shoppingState: Partial<ShoppingState> | undefined;
   let sessionId: string | undefined;
+  let conversationId: string | undefined;
 
   try {
-    ({ messages, shoppingState, sessionId } =
+    ({ messages, shoppingState, sessionId, conversationId } =
       (await req.json()) as ChatRequestBody);
   } catch (error) {
     logger.error(SCOPE, "Failed to parse request body", { errorId, error });
@@ -52,7 +87,8 @@ export async function POST(req: Request) {
   }
 
   try {
-    const { mcpClient, tools } = await loadKaprukaTools();
+    const { mcpClient, tools: mcpTools } = await loadKaprukaTools();
+    const tools = { ...mcpTools, add_to_cart: addToCartTool };
 
     let closed = false;
     const closeClient = async () => {
@@ -78,6 +114,7 @@ export async function POST(req: Request) {
         logger.info(SCOPE, "Chat stream finished", {
           finishReason,
           sessionId,
+          conversationId,
           toolCount: Object.keys(tools).length,
         });
         if (sessionId && shoppingState) {

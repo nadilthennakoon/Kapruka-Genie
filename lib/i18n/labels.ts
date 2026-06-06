@@ -17,19 +17,29 @@ type LabelKey =
   | "tryAgain"
   | "dismiss";
 
+/**
+ * Keys whose value is the SAME English string for every language. These are
+ * standard commerce/app CONTROL labels (cart, checkout, add-to-cart, etc.) plus
+ * brand/app chrome. They read naturally for Sinhala/Tamil/Tanglish/Singlish users and
+ * keep the commerce UI predictable, so we intentionally do NOT localize them.
+ */
+const ENGLISH_EVERYWHERE = {
+  appTitle: "Kapruka Genie",
+  cart: "Cart",
+  newChat: "New chat",
+  addToCart: "Add to cart",
+  checkout: "Checkout",
+  proceedCheckout: "Proceed to checkout",
+} as const;
+
 const labels: Record<Language, Record<LabelKey, string>> = {
   english: {
-    appTitle: "Kapruka Genie",
+    ...ENGLISH_EVERYWHERE,
     greeting: "Hi! I'm your Kapruka shopping concierge",
     greetingSubtitle: "Gifts, cakes, flowers & more — delivered across Sri Lanka",
-    cart: "Cart",
-    newChat: "New chat",
-    addToCart: "Add to cart",
-    checkout: "Checkout",
     trackOrder: "Track my order",
     needGift: "Need a gift",
     showFlowers: "Show me flowers",
-    proceedCheckout: "Proceed to checkout",
     errorTitle: "Something went wrong",
     errorBody:
       "I couldn't reach the Kapruka store just now — this can happen with a busy connection. Please try again in a moment.",
@@ -37,40 +47,59 @@ const labels: Record<Language, Record<LabelKey, string>> = {
     dismiss: "Dismiss",
   },
   sinhala: {
-    appTitle: "Kapruka Genie",
+    ...ENGLISH_EVERYWHERE,
     greeting: "ආයුබෝවන්! මම ඔබේ Kapruka සාප්පු සහායක",
     greetingSubtitle: "ත්‍යාග, කේක්, මල් — ශ්‍රී ලංකාව පුරා බෙදාහැරීම",
-    cart: "කරත්තය",
-    newChat: "නව සංවාදය",
-    addToCart: "කරත්තයට එක් කරන්න",
-    checkout: "ගෙවීම",
     trackOrder: "මගේ ඇණවුම ට්‍රැක් කරන්න",
     needGift: "ත්‍යාගයක් අවශ්‍යයි",
     showFlowers: "මල් පෙන්වන්න",
-    proceedCheckout: "ගෙවීමට ඉදිරියට",
     errorTitle: "යමක් වැරදිලා",
     errorBody:
       "මට මේ මොහොතේ Kapruka වෙළඳසැලට සම්බන්ධ විය නොහැකි විය. කරුණාකර මොහොතකින් නැවත උත්සාහ කරන්න.",
     tryAgain: "නැවත උත්සාහ කරන්න",
     dismiss: "ඉවත් කරන්න",
   },
-  tanglish: {
-    appTitle: "Kapruka Genie",
-    greeting: "Hi! Mama oya Kapruka shopping concierge",
-    greetingSubtitle: "Gifts, cakes, flowers — Sri Lanka ekata deliver",
-    cart: "Cart",
-    newChat: "New chat",
-    addToCart: "Cart ekata add karanna",
-    checkout: "Checkout",
-    trackOrder: "Order eka track karanna",
-    needGift: "Gift ekak one",
-    showFlowers: "Mal pennanna",
-    proceedCheckout: "Checkout ekata yanna",
-    errorTitle: "Mokak hari weradila",
+  tamil: {
+    ...ENGLISH_EVERYWHERE,
+    greeting: "வணக்கம்! நான் உங்கள் Kapruka shopping concierge",
+    greetingSubtitle:
+      "பரிசுகள், கேக், மலர்கள் — இலங்கை முழுவதும் delivery",
+    trackOrder: "என் order-ஐ track செய்",
+    needGift: "எனக்கு gift வேணும்",
+    showFlowers: "flowers காட்டு",
+    errorTitle: "ஏதோ தவறு நடந்துவிட்டது",
     errorBody:
-      "Kapruka store ekata mata dan connect wenna bæ una. Poddak passe ayet try karanna.",
-    tryAgain: "Ayet try karanna",
-    dismiss: "Dismiss",
+      "இப்போ Kapruka store-க்கு connect ஆக முடியவில்லை. சிறிது நேரம் கழித்து மீண்டும் try செய்யுங்கள்.",
+    tryAgain: "மீண்டும் try செய்",
+    dismiss: "Close",
+  },
+  tanglish: {
+    ...ENGLISH_EVERYWHERE,
+    greeting: "Vanakkam! Naan unga Kapruka shopping concierge",
+    greetingSubtitle:
+      "Gifts, cakes, flowers — Sri Lanka fulla deliver panrom",
+    trackOrder: "En order ah track pannanum",
+    needGift: "Enaku gift venum",
+    showFlowers: "Flowers ah kaattu",
+    errorTitle: "Aiyo, edho thappu aachu",
+    errorBody:
+      "Ippo Kapruka store ku connect aagala — connection busy ah irukkalam. Konjam wait pannitu, apram try pannunga.",
+    tryAgain: "Aparam try pannunga",
+    dismiss: "Close pannunga",
+  },
+  singlish: {
+    ...ENGLISH_EVERYWHERE,
+    greeting: "Ayubowan! Mama thamai oyage Kapruka shopping concierge",
+    greetingSubtitle:
+      "Gifts, cakes, flowers — Sri Lanka pura okkotama deliver karanawa",
+    trackOrder: "Mage order eka track karanna",
+    needGift: "Mata gift ekak one",
+    showFlowers: "Mata mal tikak pennanna",
+    errorTitle: "Aiyo, mokak hari weradila",
+    errorBody:
+      "Mata dæn Kapruka store ekata connect wenna bæ una — connection eka busy wela wage. Poddak inna, passe ayemath try karanna.",
+    tryAgain: "Ayemath try karanna",
+    dismiss: "Close karanna",
   },
 };
 
