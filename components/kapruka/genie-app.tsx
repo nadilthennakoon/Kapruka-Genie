@@ -2,7 +2,7 @@
 
 import { SignInButton, useAuth, UserButton } from "@clerk/nextjs";
 import type { UIMessage } from "ai";
-import { PlusIcon, ShoppingCartIcon } from "lucide-react";
+import { HistoryIcon, PlusIcon, ShoppingCartIcon } from "lucide-react";
 import Image from "next/image";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CartDrawer } from "@/components/kapruka/cart-drawer";
@@ -46,6 +46,7 @@ export function GenieApp() {
   );
   const [historyRefreshKey, setHistoryRefreshKey] = useState(0);
   const [chatMountKey, setChatMountKey] = useState("draft-0");
+  const [chatHasMessages, setChatHasMessages] = useState(false);
   const guestSnapshotRef = useRef<{
     messages: UIMessage[];
     shopping: ReturnType<typeof buildShoppingStateSnapshot>;
@@ -65,6 +66,7 @@ export function GenieApp() {
     const conversation = await fetchConversation(id);
     restoreConversationSnapshot(conversation.shopping, conversation.cart);
     setSeedMessages(conversation.messages);
+    setChatHasMessages(conversation.messages.length > 0);
     setActiveConversationId(conversation.id);
     setChatMountKey(conversation.id);
     setSessionActiveConversationId(conversation.id);
@@ -74,6 +76,7 @@ export function GenieApp() {
   const startNewConversation = useCallback(() => {
     resetConversationState();
     setSeedMessages(undefined);
+    setChatHasMessages(false);
     setActiveConversationId(null);
     clearSessionActiveConversationId();
     setChatMountKey(`draft-${Date.now()}`);
@@ -97,6 +100,7 @@ export function GenieApp() {
     (conversation: ConversationRow) => {
       restoreConversationSnapshot(conversation.shopping, conversation.cart);
       setSeedMessages(conversation.messages);
+      setChatHasMessages(conversation.messages.length > 0);
       setActiveConversationId(conversation.id);
       setChatMountKey(conversation.id);
       setSessionActiveConversationId(conversation.id);
@@ -120,11 +124,13 @@ export function GenieApp() {
     if (isLoaded && !isSignedIn) {
       setActiveConversationId(null);
       setSeedMessages(undefined);
+      setChatHasMessages(false);
       clearSessionActiveConversationId();
     }
   }, [isLoaded, isSignedIn]);
 
-  const handleGuestMessagesChange = useCallback((messages: UIMessage[]) => {
+  const handleChatMessagesChange = useCallback((messages: UIMessage[]) => {
+    setChatHasMessages(messages.length > 0);
     guestSnapshotRef.current = {
       messages,
       shopping: buildShoppingStateSnapshot(),
@@ -185,6 +191,8 @@ export function GenieApp() {
     bumpHistory();
   }, [bumpHistory]);
 
+  const showChatTabs = !chatHasMessages || activeTab === "history";
+
   return (
     <div className="kapruka-chat-surface flex h-dvh flex-col overflow-hidden text-foreground">
       <div className="flex shrink-0 flex-col">
@@ -224,6 +232,19 @@ export function GenieApp() {
                 </Badge>
               )}
             </Button>
+
+            {isSignedIn && !showChatTabs && (
+              <Button
+                aria-label="Chat history"
+                className="kapruka-header-pill h-9 gap-2 rounded-full px-3 shadow-none"
+                onClick={() => setActiveTab("history")}
+                size="sm"
+                variant="ghost"
+              >
+                <HistoryIcon className="size-4" />
+                <span className="hidden text-sm sm:inline">History</span>
+              </Button>
+            )}
 
             {isSignedIn ? (
               <Button
@@ -273,7 +294,9 @@ export function GenieApp() {
           </div>
         </div>
 
-        <ChatTabs active={activeTab} onChange={setActiveTab} />
+        {showChatTabs && (
+          <ChatTabs active={activeTab} onChange={setActiveTab} />
+        )}
       </div>
 
       <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
@@ -291,11 +314,12 @@ export function GenieApp() {
               key={chatMountKey}
               onConversationCreated={handleConversationCreated}
               onConversationSaved={handleConversationSaved}
+              onMessagesChange={handleChatMessagesChange}
             />
           ) : (
             <GenieChat
               key="guest"
-              onMessagesChange={handleGuestMessagesChange}
+              onMessagesChange={handleChatMessagesChange}
             />
           )}
         </div>
