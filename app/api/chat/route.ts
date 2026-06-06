@@ -39,6 +39,7 @@ interface ChatRequestBody {
   messages: UIMessage[];
   shoppingState?: Partial<ShoppingState>;
   sessionId?: string;
+  conversationId?: string;
 }
 
 /**
@@ -72,9 +73,10 @@ export async function POST(req: Request) {
   let messages: UIMessage[];
   let shoppingState: Partial<ShoppingState> | undefined;
   let sessionId: string | undefined;
+  let conversationId: string | undefined;
 
   try {
-    ({ messages, shoppingState, sessionId } =
+    ({ messages, shoppingState, sessionId, conversationId } =
       (await req.json()) as ChatRequestBody);
   } catch (error) {
     logger.error(SCOPE, "Failed to parse request body", { errorId, error });
@@ -112,6 +114,7 @@ export async function POST(req: Request) {
         logger.info(SCOPE, "Chat stream finished", {
           finishReason,
           sessionId,
+          conversationId,
           toolCount: Object.keys(tools).length,
         });
         if (sessionId && shoppingState) {

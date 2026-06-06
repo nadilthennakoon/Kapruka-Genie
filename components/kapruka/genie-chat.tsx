@@ -4,10 +4,12 @@ import { useChat } from "@ai-sdk/react";
 import {
   DefaultChatTransport,
   lastAssistantMessageIsCompleteWithToolCalls,
+  type UIMessage,
 } from "ai";
 import { AlertTriangleIcon, ArrowUpIcon, SquareIcon } from "lucide-react";
 import Image from "next/image";
-import { useCallback, useMemo, useState } from "react";
+import { nanoid } from "nanoid";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Conversation,
   ConversationContent,
@@ -15,8 +17,7 @@ import {
 } from "@/components/ai-elements/conversation";
 import { Loader } from "@/components/ai-elements/loader";
 import {
-  Message,
-  MessageContent,
+  Message
 } from "@/components/ai-elements/message";
 import { Shimmer } from "@/components/ai-elements/shimmer";
 import {
@@ -33,6 +34,12 @@ import {
   type ChipSelection,
   QuickReplyChips,
 } from "@/components/kapruka/quick-reply-chips";
+import {
+  createConversation,
+  saveConversationSnapshot,
+} from "@/lib/conversation/client-api";
+import type { ConversationRow } from "@/lib/types/conversation";
+import { buildShoppingStateSnapshot } from "@/lib/conversation/shopping-snapshot";
 import { detectLanguage } from "@/lib/i18n/detect-language";
 import { t } from "@/lib/i18n/labels";
 import { logger } from "@/lib/logger";
@@ -42,7 +49,7 @@ import {
 } from "@/lib/journeys/journey-engine";
 import { useCartStore } from "@/stores/use-cart-store";
 import { useShoppingStore } from "@/stores/use-shopping-store";
-import type { Product, ShoppingState } from "@/lib/types/shopping";
+import type { Product } from "@/lib/types/shopping";
 import { cn } from "@/lib/utils";
 
 interface AddToCartInput {
@@ -54,18 +61,17 @@ interface AddToCartInput {
   quantity?: number;
 }
 
-function buildShoppingStateSnapshot(): Partial<ShoppingState> {
-  const shopping = useShoppingStore.getState();
-  const cart = useCartStore.getState().items;
-  return {
-    language: shopping.language,
-    journey: shopping.journey,
-    cart,
-    recipient: shopping.recipient,
-    budget: shopping.budget,
-    deliveryCity: shopping.deliveryCity,
-    deliveryDate: shopping.deliveryDate,
-  };
+export interface GenieChatProps {
+  conversationId?: string;
+  initialMessages?: UIMessage[];
+  isSignedIn?: boolean;
+  onMessagesChange?: (messages: UIMessage[]) => void;
+  onConversationCreated?: (conversation: ConversationRow) => void;
+  onConversationSaved?: () => void;
+}
+
+function hasAssistantReply(messages: UIMessage[]): boolean {
+  return messages.some((message) => message.role === "assistant");
 }
 
 function GenieLoadingBubble() {
@@ -79,20 +85,13 @@ function GenieLoadingBubble() {
           Kapruka Genie is thinking…
         </Shimmer>
       </div>
-      <MessageContent className="w-full max-w-full rounded-2xl rounded-tl-sm border border-border/60 border-l-4 border-l-kapruka-purple bg-card/80 px-4 py-3 backdrop-blur-sm">
-        <div aria-hidden className="space-y-2.5">
-          <div className="h-3.5 w-[92%] animate-pulse rounded-md bg-muted/60" />
-          <div className="h-3.5 w-full animate-pulse rounded-md bg-muted/60" />
-          <div className="h-3.5 w-[78%] animate-pulse rounded-md bg-muted/60" />
-        </div>
-      </MessageContent>
     </Message>
   );
 }
 
 function shouldShowLoadingBubble(
   status: string,
-  messages: ReturnType<typeof useChat>["messages"]
+  messages: UIMessage[]
 ): boolean {
   if (status === "submitted") {
     return true;
@@ -148,7 +147,29 @@ function GenieHero() {
   );
 }
 
-export function GenieChat() {
+export function GenieChat({
+  conversationId,
+  initialMessages,
+  isSignedIn = false,
+  onMessagesChange,
+  onConversationCreated,
+  onConversationSaved,
+}: GenieChatProps) {
+  const chatSessionId = useRef(conversationId ?? `local-${nanoid()}`).current;
+  const seedMessagesAtMount = useRef(
+    Boolean(conversationId && initialMessages && initialMessages.length > 0)
+  );
+  const persistedConversationIdRef = useRef<string | undefined>(conversationId);
+  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastSavedCountRef = useRef(0);
+  const creatingRef = useRef(false);
+
+  useEffect(() => {
+    if (conversationId) {
+      persistedConversationIdRef.current = conversationId;
+    }
+  }, [conversationId]);
+
   const transport = useMemo(
     () =>
       new DefaultChatTransport({
@@ -161,6 +182,9 @@ export function GenieChat() {
             messageId,
             shoppingState: buildShoppingStateSnapshot(),
             sessionId: useShoppingStore.getState().sessionId,
+            ...(persistedConversationIdRef.current
+              ? { conversationId: persistedConversationIdRef.current }
+              : {}),
           },
         }),
       }),
@@ -176,6 +200,8 @@ export function GenieChat() {
     addToolResult,
     stop,
   } = useChat({
+    id: chatSessionId,
+    messages: seedMessagesAtMount.current ? initialMessages : undefined,
     transport,
     onToolCall: ({ toolCall }) => {
       if (toolCall.toolName !== "add_to_cart") {
@@ -218,6 +244,81 @@ export function GenieChat() {
   const [dismissedError, setDismissedError] = useState<string | null>(null);
   const errorKey = error ? (error.message || "error") : null;
   const showError = errorKey !== null && errorKey !== dismissedError;
+
+  useEffect(() => {
+    onMessagesChange?.(messages);
+  }, [messages, onMessagesChange]);
+
+  useEffect(() => {
+    if (status !== "ready" || messages.length === 0) {
+      return;
+    }
+
+    if (!hasAssistantReply(messages)) {
+      return;
+    }
+
+    if (
+      messages.length === lastSavedCountRef.current &&
+      lastSavedCountRef.current > 0
+    ) {
+      return;
+    }
+
+    if (saveTimerRef.current) {
+      clearTimeout(saveTimerRef.current);
+    }
+
+    saveTimerRef.current = setTimeout(() => {
+      const snapshot = {
+        messages,
+        shopping: buildShoppingStateSnapshot(),
+        cart: useCartStore.getState().items,
+      };
+
+      const persistedId = persistedConversationIdRef.current;
+      if (!persistedId) {
+        if (!isSignedIn || creatingRef.current) {
+          return;
+        }
+        creatingRef.current = true;
+        void createConversation(snapshot)
+          .then((conversation) => {
+            persistedConversationIdRef.current = conversation.id;
+            lastSavedCountRef.current = messages.length;
+            onConversationCreated?.(conversation);
+            onConversationSaved?.();
+          })
+          .catch((saveError) => {
+            logger.error("genie-chat", "Failed to create conversation", {
+              error: saveError,
+            });
+          })
+          .finally(() => {
+            creatingRef.current = false;
+          });
+        return;
+      }
+
+      void saveConversationSnapshot(persistedId, snapshot)
+        .then(() => {
+          lastSavedCountRef.current = messages.length;
+          onConversationSaved?.();
+        })
+        .catch((saveError) => {
+          logger.error("genie-chat", "Failed to save conversation", {
+            conversationId: persistedId,
+            error: saveError,
+          });
+        });
+    }, 600);
+
+    return () => {
+      if (saveTimerRef.current) {
+        clearTimeout(saveTimerRef.current);
+      }
+    };
+  }, [isSignedIn, messages, onConversationCreated, onConversationSaved, status]);
 
   const send = useCallback(
     (text: string) => {
