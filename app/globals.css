@@ -53,7 +53,7 @@
 
 :root {
   /* Kapruka dual brand — light theme (default) */
-  --kapruka-purple: oklch(0.44 0.19 308);
+  --kapruka-purple: rgb(64, 41, 112);
   --kapruka-yellow: oklch(0.86 0.17 90);
   --kapruka-yellow-foreground: oklch(0.28 0.05 75);
 
@@ -92,7 +92,7 @@
 }
 
 .dark {
-  --kapruka-purple: oklch(0.62 0.2 308);
+  --kapruka-purple: #402970;
   --kapruka-yellow: oklch(0.84 0.16 90);
   --kapruka-yellow-foreground: oklch(0.22 0.04 75);
 
