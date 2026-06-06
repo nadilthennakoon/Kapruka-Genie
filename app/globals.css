@@ -152,18 +152,9 @@
     background: var(--kapruka-yellow);
   }
 
-  /* Chat canvas — adapts per theme */
+  /* Chat canvas */
   .kapruka-chat-surface {
     background: var(--background);
-  }
-
-  :root:not(.dark) .kapruka-chat-surface {
-    background: linear-gradient(
-      180deg,
-      color-mix(in oklch, var(--kapruka-yellow) 16%, var(--background)) 0%,
-      color-mix(in oklch, var(--kapruka-purple) 4%, var(--background)) 18%,
-      var(--background) 40%
-    );
   }
 
   /* Radial purple glow behind hero logo */
