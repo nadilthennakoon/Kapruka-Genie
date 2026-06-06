@@ -1,17 +1,11 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import type { Product } from "@/lib/types/shopping";
+import { cn } from "@/lib/utils";
 import { useCartStore } from "@/stores/use-cart-store";
-import { CheckIcon } from "lucide-react";
+import { CheckCircle2Icon, CheckIcon, GiftIcon } from "lucide-react";
 import { motion } from "motion/react";
 import Image from "next/image";
 import { useState } from "react";
@@ -20,6 +14,49 @@ type ProductCardProps = {
   product: Product;
   expanded?: boolean;
 };
+
+function ProductImage({
+  product,
+  expanded,
+}: {
+  product: Product;
+  expanded: boolean;
+}) {
+  const sizeClass = expanded
+    ? "size-24 sm:size-28"
+    : "size-20 sm:size-24 md:size-28";
+
+  if (product.imageUrl) {
+    return (
+      <div
+        className={cn(
+          "relative shrink-0 overflow-hidden rounded-lg border bg-muted",
+          sizeClass
+        )}
+      >
+        <Image
+          alt={product.name}
+          className="object-cover"
+          fill
+          sizes="112px"
+          src={product.imageUrl}
+          unoptimized
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className={cn(
+        "kapruka-surface-yellow flex shrink-0 items-center justify-center rounded-lg border border-kapruka-yellow",
+        sizeClass
+      )}
+    >
+      <GiftIcon className="size-7 text-primary sm:size-8" />
+    </div>
+  );
+}
 
 export function ProductCard({
   product,
@@ -37,52 +74,54 @@ export function ProductCard({
   return (
     <motion.div
       animate={{ opacity: 1, y: 0 }}
+      className="w-full min-w-0"
       initial={{ opacity: 0, y: 8 }}
       transition={{ duration: 0.25, ease: "easeOut" }}
     >
-      <Card className="flex h-full w-full max-w-sm flex-col overflow-hidden">
-        {product.imageUrl && (
-          <div className="relative aspect-4/3 w-full bg-muted">
-            <Image
-              alt={product.name}
-              className="object-cover"
-              fill
-              sizes="(max-width: 400px) 100vw, 400px"
-              src={product.imageUrl}
-              unoptimized
-            />
-          </div>
-        )}
-        <CardHeader className="pb-2">
-          <CardTitle className={expanded ? "text-lg" : "text-base"}>
-            {product.name}
-          </CardTitle>
-          {product.reason && (
-            <CardDescription className="line-clamp-2">
-              {product.reason}
-            </CardDescription>
-          )}
-        </CardHeader>
-        <CardContent className="flex-1 space-y-1 pb-2">
-          <p className="font-semibold text-primary">
-            {product.currency} {product.price.toLocaleString()}
-          </p>
-          {product.deliveryInfo && (
-            <p className="text-muted-foreground text-xs">
-              {product.deliveryInfo}
+      <Card className="flex w-full min-w-0 flex-row items-stretch gap-3 overflow-hidden border-border border-l-4 border-l-kapruka-yellow p-3 shadow-sm">
+        <ProductImage expanded={expanded} product={product} />
+        <div className="flex min-w-0 flex-1 flex-col justify-between gap-2">
+          <div className="min-w-0 space-y-1">
+            <h3
+              className={cn(
+                "font-semibold text-foreground leading-snug",
+                expanded ? "text-base" : "text-sm"
+              )}
+            >
+              {product.name}
+            </h3>
+            {product.reason && (
+              <p
+                className={cn(
+                  "text-muted-foreground leading-relaxed",
+                  expanded ? "line-clamp-3 text-sm" : "line-clamp-2 text-xs"
+                )}
+              >
+                {product.reason}
+              </p>
+            )}
+            <p className="font-semibold text-primary text-sm">
+              {product.currency} {product.price.toLocaleString()}
             </p>
-          )}
-          {product.inStock ? (
-            <span className="kapruka-surface-yellow inline-block rounded-full px-2 py-0.5 font-medium text-xs">
-              In stock
-            </span>
-          ) : (
-            <p className="text-destructive text-xs">Out of stock</p>
-          )}
-        </CardContent>
-        <CardFooter>
+            {product.deliveryInfo && (
+              <p className="text-muted-foreground text-xs">
+                {product.deliveryInfo}
+              </p>
+            )}
+            {product.inStock ? (
+              <span className="inline-flex items-center gap-1 font-medium text-emerald-600 text-xs">
+                <CheckCircle2Icon className="size-3.5 shrink-0" />
+                In stock
+              </span>
+            ) : (
+              <p className="text-destructive text-xs">Out of stock</p>
+            )}
+          </div>
           <Button
-            className={added ? "w-full" : "kapruka-btn-yellow w-full font-semibold"}
+            className={cn(
+              "w-full shrink-0 sm:w-auto sm:self-start",
+              added ? undefined : "kapruka-btn-yellow font-semibold"
+            )}
             disabled={!product.inStock}
             onClick={handleAdd}
             size="sm"
@@ -97,7 +136,7 @@ export function ProductCard({
               "Add to cart"
             )}
           </Button>
-        </CardFooter>
+        </div>
       </Card>
     </motion.div>
   );

@@ -31,7 +31,7 @@ import { DeliveryQuoteCard } from "./delivery-quote-card";
 import { OrderSuccess } from "./order-success";
 import { OrderTimelineView } from "./order-timeline";
 import { ProductCard } from "./product-card";
-import { ProductCarousel } from "./product-carousel";
+import { ProductGrid } from "./product-grid";
 
 type ToolPart = ToolUIPart | DynamicToolUIPart;
 
@@ -56,13 +56,13 @@ const PRODUCT_TOOLS = new Set([
 
 function ProductCardSkeleton() {
   return (
-    <div className="flex w-full max-w-sm flex-col overflow-hidden rounded-xl border border-border border-t-4 border-t-kapruka-yellow bg-card shadow-sm">
-      <div className="aspect-4/3 w-full animate-pulse bg-muted" />
-      <div className="space-y-2 p-4">
+    <div className="flex w-full min-w-0 flex-row gap-3 overflow-hidden rounded-xl border border-border border-l-4 border-l-kapruka-yellow bg-card p-3 shadow-sm">
+      <div className="size-20 shrink-0 animate-pulse rounded-lg bg-muted sm:size-24" />
+      <div className="min-w-0 flex-1 space-y-2 py-0.5">
         <div className="h-4 w-3/4 animate-pulse rounded bg-muted" />
         <div className="h-3 w-full animate-pulse rounded bg-muted" />
         <div className="h-4 w-1/3 animate-pulse rounded bg-muted" />
-        <div className="mt-3 h-8 w-full animate-pulse rounded bg-muted" />
+        <div className="h-8 w-full animate-pulse rounded bg-muted sm:w-28" />
       </div>
     </div>
   );
@@ -81,11 +81,9 @@ function ProductLoadingSkeleton({ label }: { label: string }) {
   return (
     <div className="space-y-3">
       <ToolLoadingIndicator label={label} />
-      <div className="flex gap-3 overflow-hidden">
+      <div className="flex w-full min-w-0 flex-col gap-3">
         {[0, 1, 2].map((i) => (
-          <div className="shrink-0 basis-full sm:basis-1/2 lg:basis-1/3" key={i}>
-            <ProductCardSkeleton />
-          </div>
+          <ProductCardSkeleton key={i} />
         ))}
       </div>
     </div>
@@ -117,7 +115,7 @@ const toolRenderers: Partial<
 > = {
   kapruka_search_products: (part) => {
     const products = parseSearchResults(part.output).slice(0, 5);
-    return <ProductCarousel products={products} />;
+    return <ProductGrid products={products} />;
   },
   kapruka_get_product: (part) => {
     const product = parseProduct(part.output);
