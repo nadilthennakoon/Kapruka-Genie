@@ -122,7 +122,7 @@ function shouldShowLoadingBubble(
 function GenieHero() {
   return (
     <div className="flex w-full flex-col items-center gap-8 overflow-hidden px-2 py-6">
-      <div className="kapruka-hero-glow flex w-full max-w-sm flex-col items-center gap-5">
+      <div className="flex w-full max-w-sm flex-col items-center gap-5">
         <div className="relative flex size-28 items-center justify-center overflow-hidden rounded-3xl border border-border/50 bg-card/60 p-4 shadow-lg backdrop-blur-sm sm:size-32">
           <Image
             alt="Kapruka Genie"

@@ -188,7 +188,7 @@ export function GenieApp() {
     <div className="kapruka-chat-surface flex h-dvh flex-col overflow-hidden text-foreground">
       <div className="flex shrink-0 flex-col">
         <div className="flex items-center justify-between gap-3 px-4 py-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
-          <h1 className="font-semibold text-base text-foreground tracking-tight sm:text-lg">
+          <h1 className="font-semibold text-base text-kapruka-purple tracking-tight sm:text-lg">
             Kapruka Genie
           </h1>
 

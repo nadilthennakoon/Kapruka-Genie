@@ -154,7 +154,44 @@
 
   /* Chat canvas */
   .kapruka-chat-surface {
-    background: var(--background);
+    background:
+      linear-gradient(
+        165deg,
+        color-mix(in oklch, var(--kapruka-yellow) 10%, var(--background)) 0%,
+        var(--background) 28%,
+        color-mix(in oklch, var(--kapruka-purple) 5%, var(--background)) 100%
+      );
+  }
+
+  /* History conversation rows */
+  .kapruka-history-item {
+    border: 1px solid color-mix(in oklch, var(--kapruka-purple) 32%, transparent);
+    background: color-mix(in oklch, var(--card) 94%, white);
+    box-shadow:
+      0 1px 4px color-mix(in oklch, var(--kapruka-purple) 8%, transparent),
+      inset 0 1px 0 color-mix(in oklch, white 80%, transparent);
+    transition:
+      border-color 0.2s ease,
+      background 0.2s ease,
+      box-shadow 0.2s ease;
+  }
+
+  .kapruka-history-item:hover {
+    border-color: color-mix(in oklch, var(--kapruka-purple) 48%, transparent);
+    background: color-mix(in oklch, var(--kapruka-purple) 5%, white);
+    box-shadow: 0 4px 14px color-mix(in oklch, var(--kapruka-purple) 12%, transparent);
+  }
+
+  .kapruka-history-item-active {
+    border-color: color-mix(in oklch, var(--kapruka-purple) 58%, transparent);
+    background: linear-gradient(
+      95deg,
+      color-mix(in oklch, var(--kapruka-purple) 16%, white) 0%,
+      color-mix(in oklch, var(--kapruka-yellow) 12%, white) 100%
+    );
+    box-shadow:
+      0 4px 16px color-mix(in oklch, var(--kapruka-purple) 16%, transparent),
+      inset 0 0 0 1px color-mix(in oklch, var(--kapruka-purple) 12%, transparent);
   }
 
   /* Radial purple glow behind hero logo */
