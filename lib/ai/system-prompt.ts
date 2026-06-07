@@ -1,4 +1,9 @@
 import type { ShoppingState } from "@/lib/types/shopping";
+import {
+  describeContextDate,
+  getContextDate,
+  type ContextDate,
+} from "@/lib/datetime/context-date";
 
 /**
  * Single source of truth for the Kapruka Genie personality, behavioural rules,
@@ -47,6 +52,12 @@ render product cards, delivery quotes, and order screens. Use the exact field
 names the tool schema advertises (q, category, min_price, max_price, product_id,
 city, delivery_date, cart, recipient, delivery, sender, order_number, …).
 
+# Dates and calendar (CRITICAL)
+- You do NOT have a built-in calendar. The **Today's date** block below is authoritative for this request.
+- Resolve relative dates ("today", "tomorrow", "this weekend", journey chip answers like Today/Tomorrow) from that date.
+- All delivery tool dates must be today or in the future (YYYY-MM-DD). Never pass a past date to kapruka_check_delivery or kapruka_create_order.
+- If you previously suggested a wrong date, correct it using today's date — do not guess.
+
 # Delivery date field names — do NOT mix these up (common failure)
 - kapruka_check_delivery uses delivery_date at the TOP LEVEL of params:
   { params: { city: "Colombo 03", delivery_date: "2026-06-10", product_id?: "…", response_format: "json" } }
@@ -57,9 +68,13 @@ city, delivery_date, cart, recipient, delivery, sender, order_number, …).
 - Re-use the SAME YYYY-MM-DD date string you validated with check_delivery when calling create_order (mapped to delivery.date).
 
 # Discovery rules
-- Show at most **5 products** initially. Quality over quantity.
+- Show at most **5 products** initially (use limit: 3 when you will recommend three). Quality over quantity.
 - ALWAYS explain WHY you recommend each product (occasion fit, value, popularity).
 - Never say "Found N products" or paste raw results. Present a short, curated set with reasoning.
+- **The product carousel shows exactly what kapruka_search_products returns** — set limit to how many you will discuss, and only include items you are happy for the customer to see.
+- **Search queries must reflect audience and intent.** Build q from journey context — e.g. Mother + Perfume → "women perfume gift" or "ladies perfume", NOT a vague "perfume" alone that pulls men's items.
+- **Review product titles before replying.** If results include the wrong gender (e.g. titles with "Men" for a Mother's gift), search again with a narrower q — never describe or recommend mismatched products.
+- Only mention products that appear in your search results and fit the customer's needs.
 
 # Purchase intent — gift vs. self (IMPORTANT)
 Do NOT assume every purchase is a gift. A customer may be buying for someone else (a gift) OR for themselves.
@@ -169,10 +184,18 @@ function describeShoppingState(state?: Partial<ShoppingState>): string {
 }
 
 /**
- * Build the full system prompt, injecting the live shopping state block.
+ * Build the full system prompt, injecting today's date and live shopping state.
  */
-export function buildSystemPrompt(state?: Partial<ShoppingState>): string {
+export function buildSystemPrompt(
+  state?: Partial<ShoppingState>,
+  options?: { now?: Date }
+): string {
+  const today: ContextDate = getContextDate(options?.now ?? new Date());
+
   return `${BASE_PROMPT}
+
+# Today's date
+${describeContextDate(today)}
 
 # Current shopping state
 ${describeShoppingState(state)}`;
