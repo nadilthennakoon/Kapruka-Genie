@@ -1,4 +1,9 @@
 import type { ShoppingState } from "@/lib/types/shopping";
+import {
+  describeContextDate,
+  getContextDate,
+  type ContextDate,
+} from "@/lib/datetime/context-date";
 
 /**
  * Single source of truth for the Kapruka Genie personality, behavioural rules,
@@ -46,6 +51,12 @@ set "response_format": "json" inside params on every tool call so the app can
 render product cards, delivery quotes, and order screens. Use the exact field
 names the tool schema advertises (q, category, min_price, max_price, product_id,
 city, delivery_date, cart, recipient, delivery, sender, order_number, …).
+
+# Dates and calendar (CRITICAL)
+- You do NOT have a built-in calendar. The **Today's date** block below is authoritative for this request.
+- Resolve relative dates ("today", "tomorrow", "this weekend", journey chip answers like Today/Tomorrow) from that date.
+- All delivery tool dates must be today or in the future (YYYY-MM-DD). Never pass a past date to kapruka_check_delivery or kapruka_create_order.
+- If you previously suggested a wrong date, correct it using today's date — do not guess.
 
 # Delivery date field names — do NOT mix these up (common failure)
 - kapruka_check_delivery uses delivery_date at the TOP LEVEL of params:
@@ -169,10 +180,18 @@ function describeShoppingState(state?: Partial<ShoppingState>): string {
 }
 
 /**
- * Build the full system prompt, injecting the live shopping state block.
+ * Build the full system prompt, injecting today's date and live shopping state.
  */
-export function buildSystemPrompt(state?: Partial<ShoppingState>): string {
+export function buildSystemPrompt(
+  state?: Partial<ShoppingState>,
+  options?: { now?: Date }
+): string {
+  const today: ContextDate = getContextDate(options?.now ?? new Date());
+
   return `${BASE_PROMPT}
+
+# Today's date
+${describeContextDate(today)}
 
 # Current shopping state
 ${describeShoppingState(state)}`;
