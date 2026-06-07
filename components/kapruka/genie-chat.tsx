@@ -40,13 +40,17 @@ import {
 } from "@/lib/conversation/client-api";
 import type { ConversationRow } from "@/lib/types/conversation";
 import { buildShoppingStateSnapshot } from "@/lib/conversation/shopping-snapshot";
-import { detectLanguage } from "@/lib/i18n/detect-language";
+import {
+  resolveSessionLanguage,
+  resolveSessionLanguageWithUserText,
+} from "@/lib/i18n/resolve-session-language";
 import { t } from "@/lib/i18n/labels";
 import { journeyStartState } from "@/lib/journeys/journey-engine";
 import { logger } from "@/lib/logger";
 import { useCartStore } from "@/stores/use-cart-store";
 import { useShoppingStore } from "@/stores/use-shopping-store";
 import type { Product } from "@/lib/types/shopping";
+import { useTextareaMultiline } from "@/lib/hooks/use-textarea-multiline";
 import { cn } from "@/lib/utils";
 
 interface AddToCartInput {
@@ -188,14 +192,20 @@ export function GenieChat({
         api: "/api/chat",
         prepareSendMessagesRequest: ({ id, messages, trigger, messageId }) => {
           const persistedId = getPersistedConversationId(id);
+          const shopping = useShoppingStore.getState();
+          const language = resolveSessionLanguage(messages, shopping.language);
+          useShoppingStore.getState().setLanguage(language);
           return {
             body: {
               id,
               messages,
               trigger,
               messageId,
-              shoppingState: buildShoppingStateSnapshot(),
-              sessionId: useShoppingStore.getState().sessionId,
+              shoppingState: {
+                ...buildShoppingStateSnapshot(),
+                language,
+              },
+              sessionId: shopping.sessionId,
               ...(persistedId ? { conversationId: persistedId } : {}),
             },
           };
@@ -252,6 +262,8 @@ export function GenieChat({
   });
 
   const language = useShoppingStore((s) => s.language);
+  const promptInputRef = useRef<HTMLDivElement>(null);
+  const inputExpanded = useTextareaMultiline(promptInputRef);
   const [dismissedError, setDismissedError] = useState<string | null>(null);
   const errorKey = error ? (error.message || "error") : null;
   const showError = errorKey !== null && errorKey !== dismissedError;
@@ -344,12 +356,15 @@ export function GenieChat({
       if (!trimmed) {
         return;
       }
-      if (messages.length === 0) {
-        useShoppingStore.getState().setLanguage(detectLanguage(trimmed));
-      }
+      const nextLanguage = resolveSessionLanguageWithUserText(
+        messages,
+        trimmed,
+        useShoppingStore.getState().language
+      );
+      useShoppingStore.getState().setLanguage(nextLanguage);
       sendMessage({ text: trimmed });
     },
-    [messages.length, sendMessage]
+    [messages, sendMessage]
   );
 
   const handleHeroStarterSelect = useCallback(
@@ -436,9 +451,15 @@ export function GenieChat({
         </div>
       )}
 
-      <div className="mx-auto w-full min-w-0 max-w-3xl px-4 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
+      <div
+        className="mx-auto w-full min-w-0 max-w-3xl px-4 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))]"
+        ref={promptInputRef}
+      >
         <PromptInput
-          className="kapruka-input-pill"
+          className={cn(
+            "kapruka-input-pill",
+            inputExpanded && "kapruka-input-expanded"
+          )}
           onSubmit={handleSubmit}
         >
           <PromptInputTextarea
@@ -446,7 +467,12 @@ export function GenieChat({
             placeholder="Ask Kapruka Genie"
             rows={1}
           />
-          <div className="flex shrink-0 items-center pr-1">
+          <div
+            className={cn(
+              "kapruka-input-actions flex shrink-0 pr-1",
+              inputExpanded ? "items-end pb-0.5" : "items-center"
+            )}
+          >
             <PromptInputSubmit
               className="kapruka-btn-send size-9"
               onStop={stop}

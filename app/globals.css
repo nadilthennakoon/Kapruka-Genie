@@ -249,7 +249,7 @@
     );
   }
 
-  /* Pill-shaped chat input bar */
+  /* Pill-shaped chat input bar (single line) */
   .kapruka-input-pill [data-slot="input-group"] {
     display: flex;
     flex-direction: row;
@@ -264,7 +264,15 @@
       0 0 0 1px color-mix(in oklch, var(--kapruka-purple) 8%, transparent);
     transition:
       border-color 0.2s,
-      box-shadow 0.2s;
+      box-shadow 0.2s,
+      border-radius 0.2s;
+  }
+
+  /* Multi-line: fixed corners so pasted text does not stretch into an oval */
+  .kapruka-input-pill.kapruka-input-expanded [data-slot="input-group"] {
+    align-items: flex-end;
+    border-radius: 1.25rem;
+    padding-bottom: 0.375rem;
   }
 
   .kapruka-input-pill [data-slot="input-group"]:focus-within {
@@ -280,6 +288,13 @@
     background: transparent;
     padding: 0.875rem 0 0.875rem 1.25rem;
     box-shadow: none;
+  }
+
+  .kapruka-input-pill.kapruka-input-expanded [data-slot="input-group-control"] {
+    min-height: 2.5rem;
+    max-height: 12rem;
+    overflow-y: auto;
+    padding: 0.75rem 0 0.75rem 1.25rem;
   }
 
   .kapruka-input-pill [data-slot="input-group-control"]:focus-visible {

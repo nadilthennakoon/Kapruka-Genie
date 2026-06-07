@@ -14,6 +14,7 @@ const emptyJourney: JourneyState = {
 export function resetConversationState(): void {
   useShoppingStore.getState().resetJourney();
   useShoppingStore.setState({
+    language: "english",
     recipient: undefined,
     budget: undefined,
     deliveryCity: undefined,
