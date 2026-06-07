@@ -9,7 +9,7 @@ import {
 import { AlertTriangleIcon, ArrowUpIcon, SquareIcon } from "lucide-react";
 import Image from "next/image";
 import { nanoid } from "nanoid";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Conversation,
   ConversationContent,
@@ -40,13 +40,17 @@ import {
 } from "@/lib/conversation/client-api";
 import type { ConversationRow } from "@/lib/types/conversation";
 import { buildShoppingStateSnapshot } from "@/lib/conversation/shopping-snapshot";
-import { detectLanguage } from "@/lib/i18n/detect-language";
+import {
+  resolveSessionLanguage,
+  resolveSessionLanguageWithUserText,
+} from "@/lib/i18n/resolve-session-language";
 import { t } from "@/lib/i18n/labels";
 import { journeyStartState } from "@/lib/journeys/journey-engine";
 import { logger } from "@/lib/logger";
 import { useCartStore } from "@/stores/use-cart-store";
 import { useShoppingStore } from "@/stores/use-shopping-store";
 import type { Product } from "@/lib/types/shopping";
+import { useTextareaMultiline } from "@/lib/hooks/use-textarea-multiline";
 import { cn } from "@/lib/utils";
 
 interface AddToCartInput {
@@ -69,6 +73,16 @@ export interface GenieChatProps {
 
 function hasAssistantReply(messages: UIMessage[]): boolean {
   return messages.some((message) => message.role === "assistant");
+}
+
+const persistedConversationIds = new Map<string, string>();
+
+function getPersistedConversationId(sessionId: string): string | undefined {
+  return persistedConversationIds.get(sessionId);
+}
+
+function setPersistedConversationId(sessionId: string, id: string): void {
+  persistedConversationIds.set(sessionId, id);
 }
 
 function GenieLoadingBubble() {
@@ -153,40 +167,50 @@ export function GenieChat({
   onConversationCreated,
   onConversationSaved,
 }: GenieChatProps) {
-  const chatSessionId = useRef(conversationId ?? `local-${nanoid()}`).current;
-  const seedMessagesAtMount = useRef(
-    Boolean(conversationId && initialMessages && initialMessages.length > 0)
+  const [chatSessionId] = useState(
+    () => conversationId ?? `local-${nanoid()}`
   );
-  const persistedConversationIdRef = useRef<string | undefined>(conversationId);
+  const [mountMessages] = useState<UIMessage[] | undefined>(() => {
+    if (conversationId && initialMessages && initialMessages.length > 0) {
+      return initialMessages;
+    }
+    return undefined;
+  });
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastSavedCountRef = useRef(0);
   const creatingRef = useRef(false);
 
   useEffect(() => {
     if (conversationId) {
-      persistedConversationIdRef.current = conversationId;
+      setPersistedConversationId(chatSessionId, conversationId);
     }
-  }, [conversationId]);
+  }, [chatSessionId, conversationId]);
 
-  const transport = useMemo(
+  const [transport] = useState(
     () =>
       new DefaultChatTransport({
         api: "/api/chat",
-        prepareSendMessagesRequest: ({ id, messages, trigger, messageId }) => ({
-          body: {
-            id,
-            messages,
-            trigger,
-            messageId,
-            shoppingState: buildShoppingStateSnapshot(),
-            sessionId: useShoppingStore.getState().sessionId,
-            ...(persistedConversationIdRef.current
-              ? { conversationId: persistedConversationIdRef.current }
-              : {}),
-          },
-        }),
-      }),
-    []
+        prepareSendMessagesRequest: ({ id, messages, trigger, messageId }) => {
+          const persistedId = getPersistedConversationId(id);
+          const shopping = useShoppingStore.getState();
+          const language = resolveSessionLanguage(messages, shopping.language);
+          useShoppingStore.getState().setLanguage(language);
+          return {
+            body: {
+              id,
+              messages,
+              trigger,
+              messageId,
+              shoppingState: {
+                ...buildShoppingStateSnapshot(),
+                language,
+              },
+              sessionId: shopping.sessionId,
+              ...(persistedId ? { conversationId: persistedId } : {}),
+            },
+          };
+        },
+      })
   );
 
   const {
@@ -199,7 +223,7 @@ export function GenieChat({
     stop,
   } = useChat({
     id: chatSessionId,
-    messages: seedMessagesAtMount.current ? initialMessages : undefined,
+    messages: mountMessages,
     transport,
     onToolCall: ({ toolCall }) => {
       if (toolCall.toolName !== "add_to_cart") {
@@ -238,6 +262,8 @@ export function GenieChat({
   });
 
   const language = useShoppingStore((s) => s.language);
+  const promptInputRef = useRef<HTMLDivElement>(null);
+  const inputExpanded = useTextareaMultiline(promptInputRef);
   const [dismissedError, setDismissedError] = useState<string | null>(null);
   const errorKey = error ? (error.message || "error") : null;
   const showError = errorKey !== null && errorKey !== dismissedError;
@@ -273,7 +299,7 @@ export function GenieChat({
         cart: useCartStore.getState().items,
       };
 
-      const persistedId = persistedConversationIdRef.current;
+      const persistedId = getPersistedConversationId(chatSessionId);
       if (!persistedId) {
         if (!isSignedIn || creatingRef.current) {
           return;
@@ -281,7 +307,7 @@ export function GenieChat({
         creatingRef.current = true;
         void createConversation(snapshot)
           .then((conversation) => {
-            persistedConversationIdRef.current = conversation.id;
+            setPersistedConversationId(chatSessionId, conversation.id);
             lastSavedCountRef.current = messages.length;
             onConversationCreated?.(conversation);
             onConversationSaved?.();
@@ -315,7 +341,14 @@ export function GenieChat({
         clearTimeout(saveTimerRef.current);
       }
     };
-  }, [isSignedIn, messages, onConversationCreated, onConversationSaved, status]);
+  }, [
+    chatSessionId,
+    isSignedIn,
+    messages,
+    onConversationCreated,
+    onConversationSaved,
+    status,
+  ]);
 
   const send = useCallback(
     (text: string) => {
@@ -323,12 +356,15 @@ export function GenieChat({
       if (!trimmed) {
         return;
       }
-      if (messages.length === 0) {
-        useShoppingStore.getState().setLanguage(detectLanguage(trimmed));
-      }
+      const nextLanguage = resolveSessionLanguageWithUserText(
+        messages,
+        trimmed,
+        useShoppingStore.getState().language
+      );
+      useShoppingStore.getState().setLanguage(nextLanguage);
       sendMessage({ text: trimmed });
     },
-    [messages.length, sendMessage]
+    [messages, sendMessage]
   );
 
   const handleHeroStarterSelect = useCallback(
@@ -415,9 +451,15 @@ export function GenieChat({
         </div>
       )}
 
-      <div className="mx-auto w-full min-w-0 max-w-3xl px-4 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
+      <div
+        className="mx-auto w-full min-w-0 max-w-3xl px-4 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))]"
+        ref={promptInputRef}
+      >
         <PromptInput
-          className="kapruka-input-pill"
+          className={cn(
+            "kapruka-input-pill",
+            inputExpanded && "kapruka-input-expanded"
+          )}
           onSubmit={handleSubmit}
         >
           <PromptInputTextarea
@@ -425,7 +467,12 @@ export function GenieChat({
             placeholder="Ask Kapruka Genie"
             rows={1}
           />
-          <div className="flex shrink-0 items-center pr-1">
+          <div
+            className={cn(
+              "kapruka-input-actions flex shrink-0 pr-1",
+              inputExpanded ? "items-end pb-0.5" : "items-center"
+            )}
+          >
             <PromptInputSubmit
               className="kapruka-btn-send size-9"
               onStop={stop}

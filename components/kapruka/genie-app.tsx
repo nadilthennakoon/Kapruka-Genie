@@ -151,7 +151,9 @@ export function GenieApp() {
     authStateRef.current = signedIn;
 
     if (!signedIn) {
-      startNewConversation();
+      queueMicrotask(() => {
+        startNewConversation();
+      });
     }
   }, [isLoaded, isSignedIn, startNewConversation]);
 

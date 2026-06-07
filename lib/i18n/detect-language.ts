@@ -117,11 +117,24 @@ const TANGLISH_MARKERS = [
   "vanga",
 ];
 
-const WORD_REGEX = /[a-zæ]+/g;
+const WORD_REGEX = /\b[a-zæ]+\b/g;
+
+/** Romanized markers that also appear as ordinary English words/names. */
+const AMBIGUOUS_MARKERS = new Set([
+  "anna",
+  "dan",
+  "seri",
+  "sari",
+  "inga",
+  "anga",
+  "ella",
+  "machi",
+]);
 
 function countMarkerHits(words: string[], markers: readonly string[]): number {
   const set = new Set(markers);
-  return words.filter((word) => set.has(word)).length;
+  return words.filter((word) => set.has(word) && !AMBIGUOUS_MARKERS.has(word))
+    .length;
 }
 
 export function detectLanguage(text: string): Language {
@@ -136,9 +149,25 @@ export function detectLanguage(text: string): Language {
   const tanglishHits = countMarkerHits(words, TANGLISH_MARKERS);
   const singlishHits = countMarkerHits(words, SINGLISH_MARKERS);
 
-  if (tanglishHits > 0 || singlishHits > 0) {
-    return tanglishHits >= singlishHits ? "tanglish" : "singlish";
+  const totalHits = tanglishHits + singlishHits;
+  if (totalHits === 0) {
+    return "english";
   }
 
-  return "english";
+  // Require at least two markers, or one long marker (4+ chars), to avoid
+  // classifying plain English as Tanglish/Singlish.
+  const hasStrongSignal =
+    totalHits >= 2 ||
+    words.some(
+      (word) =>
+        !AMBIGUOUS_MARKERS.has(word) &&
+        (TANGLISH_MARKERS.includes(word) || SINGLISH_MARKERS.includes(word)) &&
+        word.length >= 4
+    );
+
+  if (!hasStrongSignal) {
+    return "english";
+  }
+
+  return tanglishHits >= singlishHits ? "tanglish" : "singlish";
 }

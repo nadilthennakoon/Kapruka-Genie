@@ -9,6 +9,7 @@ import { z } from "zod";
 import { getGenieModel } from "@/lib/ai/model";
 import { loadKaprukaTools } from "@/lib/ai/mcp-client";
 import { buildSystemPrompt } from "@/lib/ai/system-prompt";
+import { resolveSessionLanguage } from "@/lib/i18n/resolve-session-language";
 import { getSessionStore } from "@/lib/session";
 import { logger, newErrorId } from "@/lib/logger";
 import type { ShoppingState } from "@/lib/types/shopping";
@@ -87,6 +88,12 @@ export async function POST(req: Request) {
   }
 
   try {
+    const resolvedLanguage = resolveSessionLanguage(
+      messages,
+      shoppingState?.language
+    );
+    shoppingState = { ...shoppingState, language: resolvedLanguage };
+
     const { mcpClient, tools: mcpTools } = await loadKaprukaTools();
     const tools = { ...mcpTools, add_to_cart: addToCartTool };
 

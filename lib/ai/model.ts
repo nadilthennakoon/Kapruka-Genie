@@ -1,5 +1,6 @@
 import { createVertex } from "@ai-sdk/google-vertex";
 import type { GoogleAuthOptions } from "google-auth-library";
+import { createVertexStripFunctionCallIdsFetch } from "@/lib/ai/vertex-strip-function-call-ids-fetch";
 
 /**
  * Google Vertex AI for Kapruka Genie.
@@ -43,6 +44,7 @@ function getVertex() {
     project,
     location,
     googleAuthOptions: getGoogleAuthOptions(),
+    fetch: createVertexStripFunctionCallIdsFetch(),
   });
   return vertexProvider;
 }
