@@ -23,8 +23,14 @@ import {
   parseProduct,
   parseSearchResults,
 } from "@/lib/kapruka/parsers";
+import {
+  extractSearchLimit,
+  extractSearchQuery,
+  filterProductsForContext,
+} from "@/lib/kapruka/product-relevance";
 import { cn } from "@/lib/utils";
 import { useCartStore } from "@/stores/use-cart-store";
+import { useShoppingStore } from "@/stores/use-shopping-store";
 import type { OrderResult } from "@/lib/types/shopping";
 import { SparklesIcon } from "lucide-react";
 import { DeliveryQuoteCard } from "./delivery-quote-card";
@@ -110,13 +116,37 @@ function OrderSuccessTool({
   return <OrderSuccess order={order} />;
 }
 
+function SearchProductsGrid({ part }: { part: ToolPart }) {
+  const journeyFields = useShoppingStore((s) => s.journey.fields);
+  const recipient = useShoppingStore((s) => s.recipient);
+
+  const products = filterProductsForContext(
+    parseSearchResults(part.output),
+    {
+      searchQuery: extractSearchQuery(part.input),
+      recipient:
+        typeof journeyFields.recipient === "string"
+          ? journeyFields.recipient
+          : recipient,
+      preferences:
+        typeof journeyFields.preferences === "string"
+          ? journeyFields.preferences
+          : undefined,
+      occasion:
+        typeof journeyFields.occasion === "string"
+          ? journeyFields.occasion
+          : undefined,
+    },
+    extractSearchLimit(part.input) ?? 5
+  );
+
+  return <ProductGrid products={products} />;
+}
+
 const toolRenderers: Partial<
   Record<KaprukaToolName, (part: ToolPart) => ReactNode>
 > = {
-  kapruka_search_products: (part) => {
-    const products = parseSearchResults(part.output).slice(0, 5);
-    return <ProductGrid products={products} />;
-  },
+  kapruka_search_products: (part) => <SearchProductsGrid part={part} />,
   kapruka_get_product: (part) => {
     const product = parseProduct(part.output);
     if (!product) return null;
