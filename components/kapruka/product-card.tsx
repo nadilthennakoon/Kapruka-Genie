@@ -78,15 +78,16 @@ export function ProductCard({
       initial={{ opacity: 0, y: 8 }}
       transition={{ duration: 0.25, ease: "easeOut" }}
     >
-      <Card className="flex w-full min-w-0 flex-row items-stretch gap-3 overflow-hidden border-border border-l-4 border-l-kapruka-yellow p-3 shadow-sm">
+      <Card className="flex w-full min-w-0 flex-row items-start gap-3 overflow-visible border-border border-l-4 border-l-kapruka-yellow p-3 shadow-sm">
         <ProductImage expanded={expanded} product={product} />
-        <div className="flex min-w-0 flex-1 flex-col justify-between gap-2">
+        <div className="flex min-w-0 flex-1 flex-col gap-2">
           <div className="min-w-0 space-y-1">
             <h3
               className={cn(
-                "font-semibold text-foreground leading-snug",
+                "font-semibold text-foreground leading-snug break-words [overflow-wrap:anywhere]",
                 expanded ? "text-base" : "text-sm"
               )}
+              title={product.name}
             >
               {product.name}
             </h3>
@@ -119,7 +120,7 @@ export function ProductCard({
           </div>
           <Button
             className={cn(
-              "w-full shrink-0 sm:w-auto sm:self-start",
+              "mt-auto w-full shrink-0 sm:w-auto sm:self-start",
               added ? undefined : "kapruka-btn-yellow font-semibold"
             )}
             disabled={!product.inStock}

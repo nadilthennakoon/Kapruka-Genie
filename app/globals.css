@@ -295,6 +295,67 @@
     max-height: 12rem;
     overflow-y: auto;
     padding: 0.75rem 0 0.75rem 1.25rem;
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in oklch, var(--kapruka-purple) 28%, transparent)
+      transparent;
+  }
+
+  .kapruka-input-pill.kapruka-input-expanded
+    [data-slot="input-group-control"]::-webkit-scrollbar {
+    width: 5px;
+  }
+
+  .kapruka-input-pill.kapruka-input-expanded
+    [data-slot="input-group-control"]::-webkit-scrollbar-track {
+    background: transparent;
+    margin-block: 0.35rem;
+  }
+
+  .kapruka-input-pill.kapruka-input-expanded
+    [data-slot="input-group-control"]::-webkit-scrollbar-thumb {
+    background: color-mix(in oklch, var(--kapruka-purple) 24%, transparent);
+    border-radius: 9999px;
+    border: 1px solid transparent;
+    background-clip: padding-box;
+  }
+
+  .kapruka-input-pill.kapruka-input-expanded
+    [data-slot="input-group-control"]::-webkit-scrollbar-thumb:hover {
+    background: color-mix(in oklch, var(--kapruka-purple) 42%, transparent);
+    background-clip: padding-box;
+  }
+
+  .kapruka-input-pill.kapruka-input-expanded
+    [data-slot="input-group-control"]::-webkit-scrollbar-button {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+
+  .kapruka-input-pill.kapruka-input-expanded
+    [data-slot="input-group-control"]::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  :root:not(.dark)
+    .kapruka-input-pill.kapruka-input-expanded
+    [data-slot="input-group-control"] {
+    scrollbar-color: color-mix(in oklch, var(--kapruka-purple) 22%, transparent)
+      transparent;
+  }
+
+  :root:not(.dark)
+    .kapruka-input-pill.kapruka-input-expanded
+    [data-slot="input-group-control"]::-webkit-scrollbar-thumb {
+    background: color-mix(in oklch, var(--kapruka-purple) 18%, transparent);
+    background-clip: padding-box;
+  }
+
+  :root:not(.dark)
+    .kapruka-input-pill.kapruka-input-expanded
+    [data-slot="input-group-control"]::-webkit-scrollbar-thumb:hover {
+    background: color-mix(in oklch, var(--kapruka-purple) 32%, transparent);
+    background-clip: padding-box;
   }
 
   .kapruka-input-pill [data-slot="input-group-control"]:focus-visible {

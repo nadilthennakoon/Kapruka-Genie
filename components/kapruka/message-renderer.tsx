@@ -56,7 +56,7 @@ const PRODUCT_TOOLS = new Set([
 
 function ProductCardSkeleton() {
   return (
-    <div className="flex w-full min-w-0 flex-row gap-3 overflow-hidden rounded-xl border border-border border-l-4 border-l-kapruka-yellow bg-card p-3 shadow-sm">
+    <div className="flex w-full min-w-0 flex-row gap-3 rounded-xl border border-border border-l-4 border-l-kapruka-yellow bg-card p-3 shadow-sm">
       <div className="size-20 shrink-0 animate-pulse rounded-lg bg-muted sm:size-24" />
       <div className="min-w-0 flex-1 space-y-2 py-0.5">
         <div className="h-4 w-3/4 animate-pulse rounded bg-muted" />
@@ -214,7 +214,7 @@ export function MessageRenderer({
       <MessageContent
         className={cn(
           isAssistant &&
-            "w-full max-w-full rounded-2xl rounded-tl-sm border border-border/60 border-l-4 border-l-kapruka-purple bg-card/80 px-4 py-3 backdrop-blur-sm",
+            "w-full max-w-full overflow-visible rounded-2xl rounded-tl-sm border border-border/60 border-l-4 border-l-kapruka-purple bg-card/80 px-4 py-3 backdrop-blur-sm",
           !isAssistant &&
             "rounded-2xl rounded-tr-sm bg-kapruka-purple px-4 py-3 text-primary-foreground"
         )}
