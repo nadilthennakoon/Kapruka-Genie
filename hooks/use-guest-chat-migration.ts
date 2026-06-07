@@ -1,6 +1,5 @@
 "use client";
 
-import type { UIMessage } from "ai";
 import { useEffect, useRef } from "react";
 import type { GuestChatPayload } from "@/lib/guest-chat-storage";
 import {

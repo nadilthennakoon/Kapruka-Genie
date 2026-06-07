@@ -8,7 +8,7 @@ import {
   SearchIcon,
   Trash2Icon,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -84,6 +84,7 @@ export function GenieHistory({
   const [deleteTarget, setDeleteTarget] = useState<ConversationMeta | null>(
     null
   );
+  const [, startTransition] = useTransition();
 
   const load = useCallback(async () => {
     if (!isSignedIn) {
@@ -101,8 +102,10 @@ export function GenieHistory({
   }, [isSignedIn]);
 
   useEffect(() => {
-    void load();
-  }, [load, refreshKey]);
+    startTransition(() => {
+      void load();
+    });
+  }, [load, refreshKey, startTransition]);
 
   const filteredConversations = useMemo(
     () => filterConversations(conversations, searchQuery),
