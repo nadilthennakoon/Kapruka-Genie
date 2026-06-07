@@ -2,7 +2,7 @@
 
 import { SignInButton, useAuth, UserButton } from "@clerk/nextjs";
 import type { UIMessage } from "ai";
-import { PlusIcon, ShoppingCartIcon } from "lucide-react";
+import { HistoryIcon, PlusIcon, ShoppingCartIcon } from "lucide-react";
 import Image from "next/image";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CartDrawer } from "@/components/kapruka/cart-drawer";
@@ -27,7 +27,11 @@ import {
 } from "@/lib/conversation/session-storage";
 import { cn } from "@/lib/utils";
 import { buildShoppingStateSnapshot } from "@/lib/conversation/shopping-snapshot";
-import { stashGuestChat } from "@/lib/guest-chat-storage";
+import { titleFromMessages } from "@/lib/conversation/title";
+import {
+  clearStashedGuestChat,
+  stashGuestChat,
+} from "@/lib/guest-chat-storage";
 import type { CartItem } from "@/lib/types/shopping";
 import type { ConversationRow } from "@/lib/types/conversation";
 import { useCartStore } from "@/stores/use-cart-store";
@@ -46,11 +50,14 @@ export function GenieApp() {
   );
   const [historyRefreshKey, setHistoryRefreshKey] = useState(0);
   const [chatMountKey, setChatMountKey] = useState("draft-0");
+  const [chatHasMessages, setChatHasMessages] = useState(false);
+  const [activeChatTitle, setActiveChatTitle] = useState<string | null>(null);
   const guestSnapshotRef = useRef<{
     messages: UIMessage[];
     shopping: ReturnType<typeof buildShoppingStateSnapshot>;
     cart: CartItem[];
   } | null>(null);
+  const authStateRef = useRef<boolean | null>(null);
 
   const cartCount = useCartStore((state) =>
     state.items.reduce((sum, item) => sum + item.quantity, 0)
@@ -65,6 +72,8 @@ export function GenieApp() {
     const conversation = await fetchConversation(id);
     restoreConversationSnapshot(conversation.shopping, conversation.cart);
     setSeedMessages(conversation.messages);
+    setChatHasMessages(conversation.messages.length > 0);
+    setActiveChatTitle(conversation.title);
     setActiveConversationId(conversation.id);
     setChatMountKey(conversation.id);
     setSessionActiveConversationId(conversation.id);
@@ -74,8 +83,12 @@ export function GenieApp() {
   const startNewConversation = useCallback(() => {
     resetConversationState();
     setSeedMessages(undefined);
+    setChatHasMessages(false);
+    setActiveChatTitle(null);
     setActiveConversationId(null);
     clearSessionActiveConversationId();
+    clearStashedGuestChat();
+    guestSnapshotRef.current = null;
     setChatMountKey(`draft-${Date.now()}`);
     setActiveTab("chat");
   }, []);
@@ -97,6 +110,8 @@ export function GenieApp() {
     (conversation: ConversationRow) => {
       restoreConversationSnapshot(conversation.shopping, conversation.cart);
       setSeedMessages(conversation.messages);
+      setChatHasMessages(conversation.messages.length > 0);
+      setActiveChatTitle(conversation.title);
       setActiveConversationId(conversation.id);
       setChatMountKey(conversation.id);
       setSessionActiveConversationId(conversation.id);
@@ -117,20 +132,44 @@ export function GenieApp() {
   });
 
   useEffect(() => {
-    if (isLoaded && !isSignedIn) {
-      setActiveConversationId(null);
-      setSeedMessages(undefined);
-      clearSessionActiveConversationId();
+    if (!isLoaded) {
+      return;
     }
-  }, [isLoaded, isSignedIn]);
 
-  const handleGuestMessagesChange = useCallback((messages: UIMessage[]) => {
-    guestSnapshotRef.current = {
-      messages,
-      shopping: buildShoppingStateSnapshot(),
-      cart: useCartStore.getState().items,
-    };
-  }, []);
+    const signedIn = isSignedIn ?? false;
+    const previous = authStateRef.current;
+
+    if (previous === null) {
+      authStateRef.current = signedIn;
+      return;
+    }
+
+    if (previous === signedIn) {
+      return;
+    }
+
+    authStateRef.current = signedIn;
+
+    if (!signedIn) {
+      startNewConversation();
+    }
+  }, [isLoaded, isSignedIn, startNewConversation]);
+
+  const handleChatMessagesChange = useCallback((messages: UIMessage[]) => {
+    setChatHasMessages(messages.length > 0);
+    if (messages.length === 0) {
+      setActiveChatTitle(null);
+    } else if (!isSignedIn || !activeConversationId) {
+      setActiveChatTitle(titleFromMessages(messages));
+    }
+    if (!isSignedIn) {
+      guestSnapshotRef.current = {
+        messages,
+        shopping: buildShoppingStateSnapshot(),
+        cart: useCartStore.getState().items,
+      };
+    }
+  }, [activeConversationId, isSignedIn]);
 
   const stashGuestBeforeSignIn = useCallback(() => {
     const snapshot = guestSnapshotRef.current;
@@ -152,6 +191,7 @@ export function GenieApp() {
   const handleConversationCreated = useCallback(
     (conversation: ConversationRow) => {
       setActiveConversationId(conversation.id);
+      setActiveChatTitle(conversation.title);
       setSessionActiveConversationId(conversation.id);
       bumpHistory();
     },
@@ -183,27 +223,55 @@ export function GenieApp() {
 
   const handleConversationSaved = useCallback(() => {
     bumpHistory();
-  }, [bumpHistory]);
+    if (activeConversationId) {
+      void fetchConversation(activeConversationId).then((conversation) => {
+        setActiveChatTitle(conversation.title);
+      });
+    }
+  }, [activeConversationId, bumpHistory]);
+
+  const showChatTabs = !chatHasMessages || activeTab === "history";
+  const showChatHeaderTitle =
+    activeTab === "chat" && chatHasMessages && Boolean(activeChatTitle);
 
   return (
     <div className="kapruka-chat-surface flex h-dvh flex-col overflow-hidden text-foreground">
       <div className="flex shrink-0 flex-col">
-        <div className="flex items-center justify-between gap-3 px-4 py-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
-          <div className="min-w-0 shrink">
-            <div className="inline-flex max-w-full items-center rounded-lg bg-kapruka-purple px-2 py-1 shadow-sm sm:px-2.5 sm:py-1.5">
-              <Image
-                alt="Kapruka Genie"
-                className="h-5 w-auto max-w-[5rem] object-contain object-left sm:h-[1.375rem] sm:max-w-[5.75rem] md:h-6 md:max-w-[6.5rem]"
-                height={24}
-                priority
-                src="/main-logo.png"
-                unoptimized
-                width={104}
-              />
-            </div>
+        <div className="flex items-center justify-between gap-2 px-4 py-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:gap-3">
+          <div className="min-w-0 flex-1 pr-1">
+            {showChatHeaderTitle ? (
+              <div className="flex min-w-0 max-w-full items-center gap-2 sm:gap-2.5">
+                <div className="relative size-8 shrink-0 overflow-hidden rounded-lg border border-border/50 bg-card/80 sm:size-9">
+                  <Image
+                    alt=""
+                    aria-hidden
+                    className="object-cover"
+                    fill
+                    sizes="36px"
+                    src="/logo.png"
+                    unoptimized
+                  />
+                </div>
+                <h1 className="min-w-0 truncate font-medium text-foreground text-sm leading-tight sm:text-base">
+                  {activeChatTitle}
+                </h1>
+              </div>
+            ) : (
+              <div className="inline-flex max-w-full items-center rounded-md bg-kapruka-purple px-2.5 py-1 sm:px-3 sm:py-1.5">
+                <Image
+                  alt="Kapruka Genie"
+                  className="h-5 w-auto max-w-[5rem] object-contain object-left sm:h-[1.375rem] sm:max-w-[5.75rem] md:h-6 md:max-w-[6.5rem]"
+                  height={24}
+                  priority
+                  src="/main-logo.png"
+                  unoptimized
+                  width={104}
+                />
+              </div>
+            )}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <Button
               aria-label="Open cart"
               className="kapruka-header-pill relative h-9 gap-2 rounded-full px-3 shadow-none"
@@ -225,31 +293,29 @@ export function GenieApp() {
               )}
             </Button>
 
-            {isSignedIn ? (
+            {isSignedIn && !showChatTabs && (
               <Button
-                aria-label="New chat"
+                aria-label="Chat history"
                 className="kapruka-header-pill h-9 gap-2 rounded-full px-3 shadow-none"
-                onClick={() => void handleNewChat()}
+                onClick={() => setActiveTab("history")}
                 size="sm"
                 variant="ghost"
               >
-                <PlusIcon className="size-4" />
-                <span className="hidden text-sm sm:inline">New</span>
+                <HistoryIcon className="size-4" />
+                <span className="hidden text-sm sm:inline">History</span>
               </Button>
-            ) : (
-              <SignInButton mode="modal">
-                <Button
-                  aria-label="New chat — sign in required"
-                  className="kapruka-header-pill h-9 gap-2 rounded-full px-3 shadow-none"
-                  onPointerDown={stashGuestBeforeSignIn}
-                  size="sm"
-                  variant="ghost"
-                >
-                  <PlusIcon className="size-4" />
-                  <span className="hidden text-sm sm:inline">New</span>
-                </Button>
-              </SignInButton>
             )}
+
+            <Button
+              aria-label="New chat"
+              className="kapruka-header-pill h-9 gap-2 rounded-full px-3 shadow-none"
+              onClick={() => void handleNewChat()}
+              size="sm"
+              variant="ghost"
+            >
+              <PlusIcon className="size-4" />
+              <span className="hidden text-sm sm:inline">New</span>
+            </Button>
 
             {isSignedIn ? (
               <UserButton
@@ -273,7 +339,9 @@ export function GenieApp() {
           </div>
         </div>
 
-        <ChatTabs active={activeTab} onChange={setActiveTab} />
+        {showChatTabs && (
+          <ChatTabs active={activeTab} onChange={setActiveTab} />
+        )}
       </div>
 
       <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
@@ -288,14 +356,15 @@ export function GenieApp() {
               conversationId={activeConversationId ?? undefined}
               initialMessages={seedMessages}
               isSignedIn
-              key={chatMountKey}
+              key={`signed-${chatMountKey}`}
               onConversationCreated={handleConversationCreated}
               onConversationSaved={handleConversationSaved}
+              onMessagesChange={handleChatMessagesChange}
             />
           ) : (
             <GenieChat
-              key="guest"
-              onMessagesChange={handleGuestMessagesChange}
+              key={`guest-${chatMountKey}`}
+              onMessagesChange={handleChatMessagesChange}
             />
           )}
         </div>

@@ -29,11 +29,11 @@ import {
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
-import { MessageRenderer } from "@/components/kapruka/message-renderer";
 import {
-  type ChipSelection,
-  QuickReplyChips,
-} from "@/components/kapruka/quick-reply-chips";
+  HeroStarterChips,
+  type HeroStarterSelection,
+} from "@/components/kapruka/hero-starter-chips";
+import { MessageRenderer } from "@/components/kapruka/message-renderer";
 import {
   createConversation,
   saveConversationSnapshot,
@@ -42,11 +42,8 @@ import type { ConversationRow } from "@/lib/types/conversation";
 import { buildShoppingStateSnapshot } from "@/lib/conversation/shopping-snapshot";
 import { detectLanguage } from "@/lib/i18n/detect-language";
 import { t } from "@/lib/i18n/labels";
+import { journeyStartState } from "@/lib/journeys/journey-engine";
 import { logger } from "@/lib/logger";
-import {
-  advanceJourney,
-  journeyStartState,
-} from "@/lib/journeys/journey-engine";
 import { useCartStore } from "@/stores/use-cart-store";
 import { useShoppingStore } from "@/stores/use-shopping-store";
 import type { Product } from "@/lib/types/shopping";
@@ -241,7 +238,6 @@ export function GenieChat({
   });
 
   const language = useShoppingStore((s) => s.language);
-  const journey = useShoppingStore((s) => s.journey);
   const [dismissedError, setDismissedError] = useState<string | null>(null);
   const errorKey = error ? (error.message || "error") : null;
   const showError = errorKey !== null && errorKey !== dismissedError;
@@ -335,13 +331,12 @@ export function GenieChat({
     [messages.length, sendMessage]
   );
 
-  const handleChipSelect = useCallback(
-    (selection: ChipSelection) => {
-      const { setJourney, journey: current } = useShoppingStore.getState();
+  const handleHeroStarterSelect = useCallback(
+    (selection: HeroStarterSelection) => {
       if (selection.startJourney) {
-        setJourney(journeyStartState(selection.startJourney));
-      } else if (selection.field && selection.value !== undefined) {
-        setJourney(advanceJourney(current, selection.field, selection.value));
+        useShoppingStore
+          .getState()
+          .setJourney(journeyStartState(selection.startJourney));
       }
       send(selection.message);
     },
@@ -370,13 +365,7 @@ export function GenieChat({
           {isEmpty ? (
             <>
               <GenieHero />
-              <QuickReplyChips
-                journey={journey}
-                language={language}
-                onSelect={handleChipSelect}
-                showStarters
-                variant="cloud"
-              />
+              <HeroStarterChips onSelect={handleHeroStarterSelect} />
             </>
           ) : (
             <>
@@ -423,16 +412,6 @@ export function GenieChat({
               </Button>
             </div>
           </Alert>
-        </div>
-      )}
-
-      {!isEmpty && (
-        <div className="mx-auto w-full max-w-3xl">
-          <QuickReplyChips
-            journey={journey}
-            language={language}
-            onSelect={handleChipSelect}
-          />
         </div>
       )}
 

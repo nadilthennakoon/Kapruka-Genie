@@ -1,7 +1,13 @@
 "use client";
 
 import { SignInButton } from "@clerk/nextjs";
-import { HistoryIcon, Loader2Icon, SearchIcon, Trash2Icon } from "lucide-react";
+import {
+  HistoryIcon,
+  Loader2Icon,
+  MessageSquareIcon,
+  SearchIcon,
+  Trash2Icon,
+} from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -222,16 +228,29 @@ export function GenieHistory({
                 )}
               >
                 <button
-                  className="min-w-0 flex-1 rounded-xl px-4 py-3 text-left"
+                  className="flex min-w-0 flex-1 items-center gap-3 rounded-xl px-3 py-3 text-left"
                   onClick={() => onSelectConversation(conversation.id)}
                   type="button"
                 >
-                  <p className="truncate font-medium text-foreground text-sm">
-                    {conversation.title}
-                  </p>
-                  <p className="text-muted-foreground text-xs">
-                    {formatRelativeTime(conversation.updated_at)}
-                  </p>
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "flex size-9 shrink-0 items-center justify-center rounded-lg",
+                      isActive
+                        ? "bg-kapruka-purple text-primary-foreground"
+                        : "bg-kapruka-purple/10 text-kapruka-purple"
+                    )}
+                  >
+                    <MessageSquareIcon className="size-4" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <p className="truncate font-medium text-foreground text-sm">
+                      {conversation.title}
+                    </p>
+                    <p className="text-muted-foreground text-xs">
+                      {formatRelativeTime(conversation.updated_at)}
+                    </p>
+                  </span>
                 </button>
                 <Button
                   aria-label="Delete conversation"

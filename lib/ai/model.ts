@@ -1,8 +1,13 @@
 import { createVertex } from "@ai-sdk/google-vertex";
+import type { GoogleAuthOptions } from "google-auth-library";
 
 /**
- * TODO — Architecture: Google Vertex AI model for Kapruka Genie.
- * See docs/vertex-ai.md for GCP setup.
+ * Google Vertex AI for Kapruka Genie.
+ * Local: GOOGLE_APPLICATION_CREDENTIALS=/path/to/key.json
+ * Vercel: GOOGLE_APPLICATION_CREDENTIALS_JSON={"type":"service_account",...}
+ * Or: GOOGLE_VERTEX_API_KEY for Vertex express mode.
+ *
+ * See docs/vertex-ai.md
  */
 const project = process.env.GOOGLE_VERTEX_PROJECT;
 const location = process.env.GOOGLE_VERTEX_LOCATION ?? "us-central1";
@@ -12,13 +17,33 @@ export const GENIE_MODEL_ID =
 
 let vertexProvider: ReturnType<typeof createVertex> | null = null;
 
+function getGoogleAuthOptions(): GoogleAuthOptions | undefined {
+  const credentialsJson = process.env.GOOGLE_APPLICATION_CREDENTIALS_JSON;
+  if (!credentialsJson) {
+    return undefined;
+  }
+
+  try {
+    return { credentials: JSON.parse(credentialsJson) };
+  } catch {
+    throw new Error(
+      "GOOGLE_APPLICATION_CREDENTIALS_JSON is set but is not valid JSON."
+    );
+  }
+}
+
 function getVertex() {
   if (!project) {
     throw new Error(
       "GOOGLE_VERTEX_PROJECT is not set. Configure Vertex AI — see docs/vertex-ai.md"
     );
   }
-  vertexProvider ??= createVertex({ project, location });
+
+  vertexProvider ??= createVertex({
+    project,
+    location,
+    googleAuthOptions: getGoogleAuthOptions(),
+  });
   return vertexProvider;
 }
 

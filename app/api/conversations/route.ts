@@ -8,6 +8,8 @@ import type { CreateConversationInput } from "@/lib/types/conversation";
 
 const SCOPE = "api/conversations";
 
+export const runtime = "nodejs";
+
 export async function GET() {
   const { userId } = await auth();
   if (!userId) {
