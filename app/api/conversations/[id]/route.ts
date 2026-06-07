@@ -10,6 +10,8 @@ import type { SaveConversationInput } from "@/lib/types/conversation";
 
 const SCOPE = "api/conversations/[id]";
 
+export const runtime = "nodejs";
+
 interface RouteContext {
   params: Promise<{ id: string }>;
 }

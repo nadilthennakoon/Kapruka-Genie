@@ -1,5 +1,6 @@
 import { getSupabaseAdmin } from "@/lib/supabase/server";
-import { titleFromMessages } from "@/lib/conversation/title";
+import { generateConversationTitle } from "@/lib/conversation/generate-title";
+import { DEFAULT_TITLE, needsTitleGeneration } from "@/lib/conversation/title";
 import { logger } from "@/lib/logger";
 import type {
   ConversationMeta,
@@ -64,7 +65,9 @@ export async function createConversation(
   const messages = input.messages ?? [];
   const title =
     input.title ??
-    (messages.length > 0 ? titleFromMessages(messages) : "New chat");
+    (messages.length > 0
+      ? await generateConversationTitle(messages)
+      : DEFAULT_TITLE);
 
   const { data, error } = await supabase
     .from("conversations")
@@ -99,8 +102,8 @@ export async function saveConversation(
 
   const title =
     input.title ??
-    (existing.title === "New chat" && input.messages.length > 0
-      ? titleFromMessages(input.messages)
+    (needsTitleGeneration(existing.title, input.messages)
+      ? await generateConversationTitle(input.messages)
       : existing.title);
 
   const { error } = await supabase

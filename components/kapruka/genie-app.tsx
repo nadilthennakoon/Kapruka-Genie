@@ -27,7 +27,10 @@ import {
 } from "@/lib/conversation/session-storage";
 import { cn } from "@/lib/utils";
 import { buildShoppingStateSnapshot } from "@/lib/conversation/shopping-snapshot";
-import { stashGuestChat } from "@/lib/guest-chat-storage";
+import {
+  clearStashedGuestChat,
+  stashGuestChat,
+} from "@/lib/guest-chat-storage";
 import type { CartItem } from "@/lib/types/shopping";
 import type { ConversationRow } from "@/lib/types/conversation";
 import { useCartStore } from "@/stores/use-cart-store";
@@ -79,6 +82,8 @@ export function GenieApp() {
     setChatHasMessages(false);
     setActiveConversationId(null);
     clearSessionActiveConversationId();
+    clearStashedGuestChat();
+    guestSnapshotRef.current = null;
     setChatMountKey(`draft-${Date.now()}`);
     setActiveTab("chat");
   }, []);
@@ -246,31 +251,16 @@ export function GenieApp() {
               </Button>
             )}
 
-            {isSignedIn ? (
-              <Button
-                aria-label="New chat"
-                className="kapruka-header-pill h-9 gap-2 rounded-full px-3 shadow-none"
-                onClick={() => void handleNewChat()}
-                size="sm"
-                variant="ghost"
-              >
-                <PlusIcon className="size-4" />
-                <span className="hidden text-sm sm:inline">New</span>
-              </Button>
-            ) : (
-              <SignInButton mode="modal">
-                <Button
-                  aria-label="New chat — sign in required"
-                  className="kapruka-header-pill h-9 gap-2 rounded-full px-3 shadow-none"
-                  onPointerDown={stashGuestBeforeSignIn}
-                  size="sm"
-                  variant="ghost"
-                >
-                  <PlusIcon className="size-4" />
-                  <span className="hidden text-sm sm:inline">New</span>
-                </Button>
-              </SignInButton>
-            )}
+            <Button
+              aria-label="New chat"
+              className="kapruka-header-pill h-9 gap-2 rounded-full px-3 shadow-none"
+              onClick={() => void handleNewChat()}
+              size="sm"
+              variant="ghost"
+            >
+              <PlusIcon className="size-4" />
+              <span className="hidden text-sm sm:inline">New</span>
+            </Button>
 
             {isSignedIn ? (
               <UserButton
@@ -318,7 +308,7 @@ export function GenieApp() {
             />
           ) : (
             <GenieChat
-              key="guest"
+              key={chatMountKey}
               onMessagesChange={handleChatMessagesChange}
             />
           )}
