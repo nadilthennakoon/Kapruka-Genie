@@ -9,7 +9,7 @@ import {
 import { AlertTriangleIcon, ArrowUpIcon, SquareIcon } from "lucide-react";
 import Image from "next/image";
 import { nanoid } from "nanoid";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Conversation,
   ConversationContent,
@@ -29,11 +29,7 @@ import {
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
-import {
-  HERO_COPY_VARIANTS,
-  pickRandomHeroCopy,
-  type HeroCopy,
-} from "@/components/kapruka/hero-copy";
+import { heroCopyFromSessionKey } from "@/components/kapruka/hero-copy";
 import {
   HeroStarterChips,
   type HeroStarterSelection,
@@ -135,13 +131,11 @@ function shouldShowLoadingBubble(
   return !hasVisibleText && !hasCompletedToolOutput;
 }
 
-function GenieHero() {
-  // Stable first paint for SSR; randomize on the client after mount to avoid hydration mismatch.
-  const [copy, setCopy] = useState<HeroCopy>(HERO_COPY_VARIANTS[0]);
-
-  useEffect(() => {
-    setCopy(pickRandomHeroCopy());
-  }, []);
+function GenieHero({ sessionKey }: { sessionKey: string }) {
+  const copy = useMemo(
+    () => heroCopyFromSessionKey(sessionKey),
+    [sessionKey]
+  );
 
   return (
     <div className="flex w-full flex-col items-center gap-8 overflow-hidden px-2 py-6">
@@ -410,7 +404,7 @@ export function GenieChat({
         >
           {isEmpty ? (
             <>
-              <GenieHero />
+              <GenieHero sessionKey={chatSessionId} />
               <HeroStarterChips onSelect={handleHeroStarterSelect} />
             </>
           ) : (

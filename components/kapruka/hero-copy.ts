@@ -21,7 +21,12 @@ export const HERO_COPY_VARIANTS: HeroCopy[] = [
   },
 ];
 
-export function pickRandomHeroCopy(): HeroCopy {
-  const index = Math.floor(Math.random() * HERO_COPY_VARIANTS.length);
+/** Deterministic variant pick — stable for SSR/hydration, varies per session key. */
+export function heroCopyFromSessionKey(sessionKey: string): HeroCopy {
+  let hash = 0;
+  for (let i = 0; i < sessionKey.length; i++) {
+    hash = (hash * 31 + sessionKey.charCodeAt(i)) | 0;
+  }
+  const index = Math.abs(hash) % HERO_COPY_VARIANTS.length;
   return HERO_COPY_VARIANTS[index] ?? HERO_COPY_VARIANTS[0];
 }
