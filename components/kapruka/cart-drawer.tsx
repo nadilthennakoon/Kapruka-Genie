@@ -1,6 +1,5 @@
 "use client";
 
-import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -12,7 +11,7 @@ import { t } from "@/lib/i18n/labels";
 import type { Language } from "@/lib/types/shopping";
 import { useCartStore } from "@/stores/use-cart-store";
 import { useUIStore } from "@/stores/use-ui-store";
-import { GiftIcon, MinusIcon, PlusIcon, Trash2Icon } from "lucide-react";
+import { GiftIcon } from "lucide-react";
 import Image from "next/image";
 
 type CartDrawerProps = {
@@ -50,8 +49,7 @@ function CartItemImage({
 
 export function CartDrawer({ language }: CartDrawerProps) {
   const { cartDrawerOpen, openCartDrawer, closeCartDrawer } = useUIStore();
-  const { items, updateQuantity, removeItem, getTotal, getCount } =
-    useCartStore();
+  const { items, getTotal, getCount } = useCartStore();
 
   const handleOpenChange = (open: boolean) => {
     if (open) {
@@ -91,50 +89,17 @@ export function CartDrawer({ language }: CartDrawerProps) {
                   <p className="text-muted-foreground text-xs">
                     LKR {(item.product?.price ?? 0).toLocaleString()} each
                   </p>
+                  {item.quantity > 1 ? (
+                    <p className="text-muted-foreground text-xs">
+                      Qty {item.quantity}
+                    </p>
+                  ) : null}
                   <p className="font-semibold text-primary text-sm">
                     LKR{" "}
                     {(
                       (item.product?.price ?? 0) * item.quantity
                     ).toLocaleString()}
                   </p>
-                </div>
-                <div className="flex flex-col items-center justify-center gap-1">
-                  <div className="flex items-center gap-1">
-                    <Button
-                      aria-label="Decrease quantity"
-                      onClick={() =>
-                        updateQuantity(item.productId, item.quantity - 1)
-                      }
-                      size="icon-sm"
-                      type="button"
-                      variant="outline"
-                    >
-                      <MinusIcon className="size-3" />
-                    </Button>
-                    <span className="w-6 text-center text-sm tabular-nums">
-                      {item.quantity}
-                    </span>
-                    <Button
-                      aria-label="Increase quantity"
-                      onClick={() =>
-                        updateQuantity(item.productId, item.quantity + 1)
-                      }
-                      size="icon-sm"
-                      type="button"
-                      variant="outline"
-                    >
-                      <PlusIcon className="size-3" />
-                    </Button>
-                  </div>
-                  <Button
-                    aria-label="Remove item"
-                    onClick={() => removeItem(item.productId)}
-                    size="icon-sm"
-                    type="button"
-                    variant="ghost"
-                  >
-                    <Trash2Icon className="size-3" />
-                  </Button>
                 </div>
               </div>
             ))

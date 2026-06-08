@@ -4,11 +4,9 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import type { Product } from "@/lib/types/shopping";
 import { cn } from "@/lib/utils";
-import { useCartStore } from "@/stores/use-cart-store";
-import { CheckCircle2Icon, CheckIcon, GiftIcon } from "lucide-react";
+import { CheckCircle2Icon, ExternalLinkIcon, GiftIcon } from "lucide-react";
 import { motion } from "motion/react";
 import Image from "next/image";
-import { useState } from "react";
 
 type ProductCardProps = {
   product: Product;
@@ -62,15 +60,6 @@ export function ProductCard({
   product,
   expanded = false,
 }: ProductCardProps) {
-  const addItem = useCartStore((s) => s.addItem);
-  const [added, setAdded] = useState(false);
-
-  const handleAdd = () => {
-    addItem(product);
-    setAdded(true);
-    setTimeout(() => setAdded(false), 1500);
-  };
-
   return (
     <motion.div
       animate={{ opacity: 1, y: 0 }}
@@ -118,25 +107,22 @@ export function ProductCard({
               <p className="text-destructive text-xs">Out of stock</p>
             )}
           </div>
-          <Button
-            className={cn(
-              "mt-auto w-full shrink-0 sm:w-auto sm:self-start",
-              added ? undefined : "kapruka-btn-yellow font-semibold"
-            )}
-            disabled={!product.inStock}
-            onClick={handleAdd}
-            size="sm"
-            type="button"
-            variant={added ? "secondary" : "default"}
-          >
-            {added ? (
-              <>
-                <CheckIcon className="size-4" /> Added
-              </>
-            ) : (
-              "Add to cart"
-            )}
-          </Button>
+          {product.url ? (
+            <Button
+              asChild
+              className="kapruka-btn-yellow mt-auto w-full shrink-0 font-semibold sm:w-auto sm:self-start"
+              size="sm"
+            >
+              <a
+                href={product.url}
+                rel="noopener noreferrer"
+                target="_blank"
+              >
+                View
+                <ExternalLinkIcon className="size-4" />
+              </a>
+            </Button>
+          ) : null}
         </div>
       </Card>
     </motion.div>
