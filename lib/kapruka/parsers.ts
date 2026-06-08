@@ -195,7 +195,17 @@ function coerceProduct(raw: UnknownRecord, index: number): Product {
       asString(raw.imageUrl ?? raw.image ?? raw.image_url ?? raw.thumbnail) ??
       firstImage(raw.images),
     inStock,
-    url: asString(raw.url ?? raw.link),
+    url: asString(
+      raw.url ??
+        raw.link ??
+        raw.product_url ??
+        raw.productUrl ??
+        raw.web_url ??
+        raw.webUrl ??
+        raw.href ??
+        raw.canonical_url ??
+        raw.product_link
+    ),
     reason: asString(raw.reason ?? raw.recommendation),
     deliveryInfo: asString(raw.deliveryInfo ?? raw.delivery),
   };

@@ -14,7 +14,11 @@ const project = process.env.GOOGLE_VERTEX_PROJECT;
 const location = process.env.GOOGLE_VERTEX_LOCATION ?? "us-central1";
 
 export const GENIE_MODEL_ID =
-  process.env.GOOGLE_VERTEX_MODEL ?? "gemini-2.5-flash";
+  process.env.GOOGLE_VERTEX_MODEL ?? "gemini-3.5-flash";
+
+/** Cheaper model for short background tasks (e.g. conversation titles). */
+export const TITLE_MODEL_ID =
+  process.env.GOOGLE_VERTEX_TITLE_MODEL ?? "gemini-2.5-flash";
 
 let vertexProvider: ReturnType<typeof createVertex> | null = null;
 
@@ -52,4 +56,8 @@ function getVertex() {
 /** Lazy model factory so builds succeed without GCP credentials at import time. */
 export function getGenieModel() {
   return getVertex()(GENIE_MODEL_ID);
+}
+
+export function getTitleModel() {
+  return getVertex()(TITLE_MODEL_ID);
 }

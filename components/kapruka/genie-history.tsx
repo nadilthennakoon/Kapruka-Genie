@@ -218,7 +218,7 @@ export function GenieHistory({
           )}
         </div>
       ) : (
-        <ul className="mx-auto w-full max-w-3xl flex-1 overflow-y-auto px-4 pb-3">
+        <ul className="kapruka-chat-scroll mx-auto w-full max-w-3xl flex-1 overflow-y-auto px-4 pb-3">
           {filteredConversations.map((conversation) => {
             const isActive = conversation.id === activeConversationId;
             const isDeleting = deletingId === conversation.id;
@@ -257,7 +257,7 @@ export function GenieHistory({
                 </button>
                 <Button
                   aria-label="Delete conversation"
-                  className="mr-1 size-8 shrink-0 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
+                  className="mr-1 size-8 shrink-0 opacity-100 transition-opacity focus-visible:opacity-100 lg:opacity-0 lg:group-hover:opacity-100"
                   disabled={isDeleting}
                   onClick={(event) => {
                     event.stopPropagation();

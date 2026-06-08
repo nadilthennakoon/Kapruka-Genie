@@ -9,7 +9,7 @@ import {
 import { AlertTriangleIcon, ArrowUpIcon, SquareIcon } from "lucide-react";
 import Image from "next/image";
 import { nanoid } from "nanoid";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Conversation,
   ConversationContent,
@@ -29,6 +29,7 @@ import {
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
+import { heroCopyFromSessionKey } from "@/components/kapruka/hero-copy";
 import {
   HeroStarterChips,
   type HeroStarterSelection,
@@ -130,7 +131,12 @@ function shouldShowLoadingBubble(
   return !hasVisibleText && !hasCompletedToolOutput;
 }
 
-function GenieHero() {
+function GenieHero({ sessionKey }: { sessionKey: string }) {
+  const copy = useMemo(
+    () => heroCopyFromSessionKey(sessionKey),
+    [sessionKey]
+  );
+
   return (
     <div className="flex w-full flex-col items-center gap-8 overflow-hidden px-2 py-6">
       <div className="flex w-full max-w-sm flex-col items-center gap-5">
@@ -140,18 +146,16 @@ function GenieHero() {
             className="object-contain"
             fill
             sizes="128px"
-            src="/logo.png"
+            src="/hero-image.png"
             unoptimized
           />
         </div>
         <div className="space-y-2 text-center">
           <h2 className="font-semibold text-2xl text-foreground tracking-tight sm:text-3xl">
-            Hi, I&apos;m Kapruka Genie
+            {copy.title}
           </h2>
           <p className="mx-auto max-w-md text-muted-foreground text-sm leading-relaxed">
-          Sri Lanka&apos;s largest online shop - cakes, flowers,
-          chocolates, groceries &amp; gifts with island-wide delivery.
-          Tell me what you need and I&apos;ll find it for you.
+            {copy.subtitle}
           </p>
         </div>
       </div>
@@ -400,7 +404,7 @@ export function GenieChat({
         >
           {isEmpty ? (
             <>
-              <GenieHero />
+              <GenieHero sessionKey={chatSessionId} />
               <HeroStarterChips onSelect={handleHeroStarterSelect} />
             </>
           ) : (

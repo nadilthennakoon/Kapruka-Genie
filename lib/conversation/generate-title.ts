@@ -1,5 +1,5 @@
 import { generateText, type UIMessage } from "ai";
-import { getGenieModel } from "@/lib/ai/model";
+import { getTitleModel } from "@/lib/ai/model";
 import { logger } from "@/lib/logger";
 import { DEFAULT_TITLE, titleFromMessages } from "@/lib/conversation/title";
 
@@ -84,7 +84,7 @@ export async function generateConversationTitle(
 
   try {
     const { text, finishReason } = await generateText({
-      model: getGenieModel(),
+      model: getTitleModel(),
       maxOutputTokens: 20,
       temperature: 0.2,
       providerOptions: {
