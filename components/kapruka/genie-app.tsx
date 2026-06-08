@@ -359,6 +359,7 @@ export function GenieApp() {
               initialMessages={seedMessages}
               isSignedIn
               key={`signed-${chatMountKey}`}
+              mountKey={chatMountKey}
               onConversationCreated={handleConversationCreated}
               onConversationSaved={handleConversationSaved}
               onMessagesChange={handleChatMessagesChange}
@@ -366,6 +367,7 @@ export function GenieApp() {
           ) : (
             <GenieChat
               key={`guest-${chatMountKey}`}
+              mountKey={chatMountKey}
               onMessagesChange={handleChatMessagesChange}
             />
           )}
