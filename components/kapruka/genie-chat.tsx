@@ -30,6 +30,11 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import {
+  HERO_COPY_VARIANTS,
+  pickRandomHeroCopy,
+  type HeroCopy,
+} from "@/components/kapruka/hero-copy";
+import {
   HeroStarterChips,
   type HeroStarterSelection,
 } from "@/components/kapruka/hero-starter-chips";
@@ -131,6 +136,13 @@ function shouldShowLoadingBubble(
 }
 
 function GenieHero() {
+  // Stable first paint for SSR; randomize on the client after mount to avoid hydration mismatch.
+  const [copy, setCopy] = useState<HeroCopy>(HERO_COPY_VARIANTS[0]);
+
+  useEffect(() => {
+    setCopy(pickRandomHeroCopy());
+  }, []);
+
   return (
     <div className="flex w-full flex-col items-center gap-8 overflow-hidden px-2 py-6">
       <div className="flex w-full max-w-sm flex-col items-center gap-5">
@@ -146,12 +158,10 @@ function GenieHero() {
         </div>
         <div className="space-y-2 text-center">
           <h2 className="font-semibold text-2xl text-foreground tracking-tight sm:text-3xl">
-            Hi, I&apos;m Kapruka Genie
+            {copy.title}
           </h2>
           <p className="mx-auto max-w-md text-muted-foreground text-sm leading-relaxed">
-          Sri Lanka&apos;s largest online shop - cakes, flowers,
-          chocolates, groceries &amp; gifts with island-wide delivery.
-          Tell me what you need and I&apos;ll find it for you.
+            {copy.subtitle}
           </p>
         </div>
       </div>
