@@ -9,7 +9,10 @@ import { z } from "zod";
 import { getGenieModel } from "@/lib/ai/model";
 import { loadKaprukaTools } from "@/lib/ai/mcp-client";
 import { buildSystemPrompt } from "@/lib/ai/system-prompt";
+import { getMessageText } from "@/lib/i18n/get-message-text";
 import { resolveSessionLanguage } from "@/lib/i18n/resolve-session-language";
+import { checkMessage } from "@/lib/moderation/content-moderator";
+import { createBlockedChatResponse } from "@/lib/moderation/blocked-response";
 import { getSessionStore } from "@/lib/session";
 import { logger, newErrorId } from "@/lib/logger";
 import type { ShoppingState } from "@/lib/types/shopping";
@@ -69,6 +72,16 @@ const addToCartTool = tool({
   }),
 });
 
+function getLatestUserMessageText(messages: UIMessage[]): string {
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const message = messages[index];
+    if (message.role === "user") {
+      return getMessageText(message);
+    }
+  }
+  return "";
+}
+
 export async function POST(req: Request) {
   const errorId = newErrorId();
   let messages: UIMessage[];
@@ -93,6 +106,18 @@ export async function POST(req: Request) {
       shoppingState?.language
     );
     shoppingState = { ...shoppingState, language: resolvedLanguage };
+
+    const latestUserText = getLatestUserMessageText(messages);
+    const moderation = checkMessage(latestUserText);
+    if (moderation.isBlocked) {
+      logger.warn(SCOPE, "Message blocked by content moderation", {
+        sessionId,
+        conversationId,
+        detectedLanguage: moderation.detectedLanguage,
+        matchCount: moderation.matchedWords.length,
+      });
+      return createBlockedChatResponse(resolvedLanguage);
+    }
 
     const { mcpClient, tools: mcpTools } = await loadKaprukaTools();
     const tools = { ...mcpTools, add_to_cart: addToCartTool };
