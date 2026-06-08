@@ -140,7 +140,7 @@ function GenieHero() {
             className="object-contain"
             fill
             sizes="128px"
-            src="/logo.png"
+            src="/hero-image.png"
             unoptimized
           />
         </div>

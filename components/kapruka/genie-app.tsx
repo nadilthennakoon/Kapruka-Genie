@@ -250,7 +250,7 @@ export function GenieApp() {
                     className="object-cover"
                     fill
                     sizes="36px"
-                    src="/logo.png"
+                    src="/hero-image.png"
                     unoptimized
                   />
                 </div>
@@ -259,13 +259,13 @@ export function GenieApp() {
                 </h1>
               </div>
             ) : (
-              <div className="inline-flex max-w-full items-center rounded-md bg-kapruka-purple px-2.5 py-1 sm:px-3 sm:py-1.5">
+              <div className="inline-flex max-w-full items-center rounded-md bg-kapruka-purple px-1.5 py-0.5 pb-1.5 sm:px-2 sm:py-1 sm:pb-2">
                 <Image
                   alt="Kapruka Genie"
                   className="h-5 w-auto max-w-[5rem] object-contain object-left sm:h-[1.375rem] sm:max-w-[5.75rem] md:h-6 md:max-w-[6.5rem]"
                   height={24}
                   priority
-                  src="/main-logo.png"
+                  src="/main-image.png"
                   unoptimized
                   width={104}
                 />
