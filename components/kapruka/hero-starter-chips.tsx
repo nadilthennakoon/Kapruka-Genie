@@ -49,7 +49,7 @@ const HERO_CHIP_SETS: HeroChip[][] = [
 ];
 
 const ROTATE_MIN_MS = 5_000;
-const ROTATE_MAX_MS = 10_000;
+const ROTATE_MAX_MS = 15_000;
 
 function randomRotateDelay(): number {
   return ROTATE_MIN_MS + Math.random() * (ROTATE_MAX_MS - ROTATE_MIN_MS);
