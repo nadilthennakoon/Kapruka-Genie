@@ -9,6 +9,7 @@ import { CartDrawer } from "@/components/kapruka/cart-drawer";
 import { ChatTabs, type ChatTab } from "@/components/kapruka/chat-tabs";
 import { GenieChat } from "@/components/kapruka/genie-chat";
 import { GenieHistory } from "@/components/kapruka/genie-history";
+import { WelcomeDialog } from "@/components/kapruka/welcome-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useGuestChatMigration } from "@/hooks/use-guest-chat-migration";
@@ -37,6 +38,7 @@ import type { ConversationRow } from "@/lib/types/conversation";
 import { useCartStore } from "@/stores/use-cart-store";
 import { useShoppingStore } from "@/stores/use-shopping-store";
 import { useUIStore } from "@/stores/use-ui-store";
+import { hasSeenWelcome } from "@/lib/welcome/welcome-storage";
 
 export function GenieApp() {
   const language = useShoppingStore((s) => s.language);
@@ -52,6 +54,7 @@ export function GenieApp() {
   const [chatMountKey, setChatMountKey] = useState("draft-0");
   const [chatHasMessages, setChatHasMessages] = useState(false);
   const [activeChatTitle, setActiveChatTitle] = useState<string | null>(null);
+  const [welcomeOpen, setWelcomeOpen] = useState(false);
   const guestSnapshotRef = useRef<{
     messages: UIMessage[];
     shopping: ReturnType<typeof buildShoppingStateSnapshot>;
@@ -130,6 +133,15 @@ export function GenieApp() {
     onMigrated,
     onLoadExisting,
   });
+
+  useEffect(() => {
+    if (!isLoaded) {
+      return;
+    }
+    if (!hasSeenWelcome()) {
+      setWelcomeOpen(true);
+    }
+  }, [isLoaded]);
 
   useEffect(() => {
     if (!isLoaded) {
@@ -389,6 +401,12 @@ export function GenieApp() {
         </div>
       </main>
       <CartDrawer language={language} />
+      <WelcomeDialog
+        isSignedIn={isSignedIn ?? false}
+        onBeforeSignIn={stashGuestBeforeSignIn}
+        onOpenChange={setWelcomeOpen}
+        open={welcomeOpen}
+      />
     </div>
   );
 }
