@@ -5,7 +5,7 @@ import { logger } from "@/lib/logger";
 const SCOPE = "mcp-actions";
 
 /** Best-effort detection of rate-limit signals (HTTP 429 / common messages). */
-function isRateLimitSignal(error: unknown): boolean {
+export function isRateLimitSignal(error: unknown): boolean {
   if (!error || typeof error !== "object") {
     return false;
   }

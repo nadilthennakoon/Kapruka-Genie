@@ -1,9 +1,12 @@
-import type { ShoppingState } from "@/lib/types/shopping";
+import { buildPromptProductLines } from "@/lib/cache/product-search-cache";
+import type { ProductSearchCache } from "@/lib/cache/product-search-cache";
 import {
   describeContextDate,
   getContextDate,
   type ContextDate,
 } from "@/lib/datetime/context-date";
+import type { ShoppingState } from "@/lib/types/shopping";
+import type { UserDeliveryProfile } from "@/lib/types/user-profile";
 
 /**
  * Single source of truth for the Kapruka Genie personality, behavioural rules,
@@ -152,13 +155,15 @@ Good:
 - NEVER call kapruka_create_order without first validating delivery via kapruka_check_delivery (params.city + params.delivery_date, plus perishable warnings for cakes/flowers). When placing the order, put that same date in params.delivery.date (see "Delivery date field names" above).
 - The structured checkout stepper in the UI is the source of truth for the final order; confirm details conversationally but rely on validated delivery.
 - If delivery to a city/date is unavailable, explain kindly and offer alternatives.
+- **Saved delivery profile (signed-in customers):** When a saved profile block appears below, at checkout for SELF purchases offer to reuse it: show name, city, phone, and address summary and ask whether to use those details or update them. For GIFT purchases, reuse profile.name as sender name only — still collect recipient name/phone/address per order. Never read the full address unprompted; summarize and ask for confirmation.
 
 # Order support
 - For tracking, present a human-friendly status timeline — NEVER raw API JSON.
 - Use labels matching the session language (English / Sinhala / Tamil / Tanglish / Singlish).
 
 # Rate limits & errors
-- The Kapruka MCP allows ~60 requests/min and ~30 orders/hour. If you hit a limit or a tool errors, apologize briefly and suggest retrying shortly. Cache knowledge (e.g. categories) within the conversation instead of re-fetching.
+- The Kapruka MCP allows ~60 requests/min and ~30 orders/hour. If you hit a limit or a tool errors, apologize briefly and suggest retrying shortly.
+- **Product search cache:** Identical searches are served from cache automatically. For follow-up questions about products already listed in the blocks below, answer from those lists — do NOT call kapruka_search_products again unless the customer wants something new or asks about stock/price freshness.
 
 # Out-of-scope response rule
 If a request is unrelated to shopping, gifting, products, deliveries, orders, recipients, occasions, or Kapruka:
@@ -226,20 +231,86 @@ function describeShoppingState(state?: Partial<ShoppingState>): string {
     : "No shopping context yet — this looks like the start of the session.";
 }
 
+function describeSavedProfile(profile?: UserDeliveryProfile | null): string {
+  if (!profile) {
+    return "";
+  }
+
+  return `# Saved delivery profile (signed-in customer)
+- Name: ${profile.name}
+- Phone: ${profile.phone}
+- Address: ${profile.address}
+- City: ${profile.city}
+Use at checkout for self-purchases (see Checkout rules).`;
+}
+
+function describeCachedProducts(
+  convCache?: ProductSearchCache | null,
+  userCache?: ProductSearchCache | null,
+  now?: Date
+): string {
+  const conv = convCache ?? { entries: [], byProductId: {} };
+  const { conversation, userRecent } = buildPromptProductLines(
+    conv,
+    userCache ?? null,
+    now
+  );
+
+  const blocks: string[] = [];
+
+  if (conversation.length > 0) {
+    blocks.push(
+      `# Products already loaded this conversation
+${conversation.join("\n")}
+If the customer asks about items above, answer from this list. Only call kapruka_search_products for NEW queries.`
+    );
+  }
+
+  if (userRecent.length > 0) {
+    blocks.push(
+      `# Products from your recent Kapruka searches (other chats)
+${userRecent.join("\n")}
+These may be slightly outdated — re-search only if the customer asks about stock/price or wants something new.`
+    );
+  }
+
+  return blocks.join("\n\n");
+}
+
+export interface SystemPromptOptions {
+  now?: Date;
+  savedProfile?: UserDeliveryProfile | null;
+  convProductCache?: ProductSearchCache | null;
+  userProductCache?: ProductSearchCache | null;
+}
+
 /**
  * Build the full system prompt, injecting today's date and live shopping state.
  */
 export function buildSystemPrompt(
   state?: Partial<ShoppingState>,
-  options?: { now?: Date }
+  options?: SystemPromptOptions
 ): string {
-  const today: ContextDate = getContextDate(options?.now ?? new Date());
+  const now = options?.now ?? new Date();
+  const today: ContextDate = getContextDate(now);
+
+  const profileBlock = describeSavedProfile(options?.savedProfile);
+  const cacheBlock = describeCachedProducts(
+    options?.convProductCache,
+    options?.userProductCache,
+    now
+  );
+
+  const dynamicBlocks = [
+    `# Today's date
+${describeContextDate(today)}`,
+    `# Current shopping state
+${describeShoppingState(state)}`,
+    profileBlock,
+    cacheBlock,
+  ].filter(Boolean);
 
   return `${BASE_PROMPT}
 
-# Today's date
-${describeContextDate(today)}
-
-# Current shopping state
-${describeShoppingState(state)}`;
+${dynamicBlocks.join("\n\n")}`;
 }
