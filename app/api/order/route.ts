@@ -1,5 +1,7 @@
+import { auth } from "@clerk/nextjs/server";
 import { callKaprukaTool } from "@/lib/kapruka/mcp-actions";
 import { isToolError, parseOrderResult } from "@/lib/kapruka/parsers";
+import { trySaveProfileFromOrder } from "@/lib/profile/save-from-order";
 import { logger, newErrorId } from "@/lib/logger";
 
 const SCOPE = "api/order";
@@ -122,6 +124,20 @@ export async function POST(req: Request) {
       return Response.json(
         { ok: false, error: "We couldn't confirm your order. Please try again." },
         { status: 502 }
+      );
+    }
+
+    const { userId } = await auth();
+    if (userId) {
+      await trySaveProfileFromOrder(
+        userId,
+        {
+          name: recipientName,
+          phone: recipientPhone,
+          address: recipientAddress,
+          city: deliveryCity,
+        },
+        { senderName: body.senderName }
       );
     }
 

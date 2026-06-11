@@ -11,8 +11,10 @@ import { cn } from "@/lib/utils";
 import { useCartStore } from "@/stores/use-cart-store";
 import { useShoppingStore } from "@/stores/use-shopping-store";
 import { type CheckoutStep, useUIStore } from "@/stores/use-ui-store";
+import { useAuth } from "@clerk/nextjs";
 import { CheckIcon } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { UserDeliveryProfile } from "@/lib/types/user-profile";
 import { DeliveryForm } from "./delivery-form";
 import { OrderSuccess } from "./order-success";
 
@@ -27,9 +29,11 @@ type CheckoutStepperProps = {
 };
 
 export function CheckoutStepper({ language }: CheckoutStepperProps) {
+  const { isSignedIn } = useAuth();
   const { checkoutStep, setCheckoutStep, closeCartDrawer } = useUIStore();
   const { items, getTotal, clearCart } = useCartStore();
   const setShoppingField = useShoppingStore((s) => s.setShoppingField);
+  const profileLoadedRef = useRef(false);
 
   const [city, setCity] = useState("");
   const [deliveryDate, setDeliveryDate] = useState("");
@@ -40,6 +44,40 @@ export function CheckoutStepper({ language }: CheckoutStepperProps) {
   const [recipientAddress, setRecipientAddress] = useState("");
   const [senderName, setSenderName] = useState("");
   const [giftMessage, setGiftMessage] = useState("");
+
+  useEffect(() => {
+    if (!isSignedIn || profileLoadedRef.current) {
+      return;
+    }
+
+    profileLoadedRef.current = true;
+
+    void (async () => {
+      try {
+        const res = await fetch("/api/profile");
+        if (!res.ok) {
+          return;
+        }
+        const data = (await res.json()) as {
+          profile: UserDeliveryProfile | null;
+        };
+        const profile = data.profile;
+        if (!profile) {
+          return;
+        }
+        setCity(profile.city);
+        setRecipientName(profile.name);
+        setRecipientPhone(profile.phone);
+        setRecipientAddress(profile.address);
+        setSenderName(profile.name);
+        setShoppingField({ deliveryCity: profile.city });
+      } catch (error) {
+        logger.warn("checkout-stepper", "Failed to load saved profile", {
+          error,
+        });
+      }
+    })();
+  }, [isSignedIn, setShoppingField]);
 
   const [placing, setPlacing] = useState(false);
   const [orderError, setOrderError] = useState<string | null>(null);

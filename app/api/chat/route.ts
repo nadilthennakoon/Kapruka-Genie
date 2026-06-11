@@ -1,3 +1,4 @@
+import { auth } from "@clerk/nextjs/server";
 import {
   convertToModelMessages,
   stepCountIs,
@@ -6,10 +7,27 @@ import {
   type UIMessage,
 } from "ai";
 import { z } from "zod";
+import {
+  wrapKaprukaToolsWithCache,
+  type ProductCacheState,
+} from "@/lib/ai/cached-mcp-tools";
 import { getGenieModel } from "@/lib/ai/model";
 import { loadKaprukaTools } from "@/lib/ai/mcp-client";
 import { buildSystemPrompt } from "@/lib/ai/system-prompt";
+import {
+  CONV_CACHE_TTL_SECONDS,
+  convCacheKey,
+  emptyProductSearchCache,
+  loadProductSearchCache,
+  saveProductSearchCache,
+  USER_CACHE_TTL_SECONDS,
+  userCacheKey,
+} from "@/lib/cache/product-search-cache";
+import { getMessageText } from "@/lib/i18n/get-message-text";
 import { resolveSessionLanguage } from "@/lib/i18n/resolve-session-language";
+import { checkMessage } from "@/lib/moderation/content-moderator";
+import { createBlockedChatResponse } from "@/lib/moderation/blocked-response";
+import { getUserProfile } from "@/lib/profile/supabase-profile-store";
 import { getSessionStore } from "@/lib/session";
 import { logger, newErrorId } from "@/lib/logger";
 import type { ShoppingState } from "@/lib/types/shopping";
@@ -69,6 +87,42 @@ const addToCartTool = tool({
   }),
 });
 
+function getLatestUserMessageText(messages: UIMessage[]): string {
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const message = messages[index];
+    if (message.role === "user") {
+      return getMessageText(message);
+    }
+  }
+  return "";
+}
+
+async function persistProductCaches(cacheState: ProductCacheState): Promise<void> {
+  const tasks: Promise<void>[] = [];
+
+  if (cacheState.l1Dirty) {
+    tasks.push(
+      saveProductSearchCache(
+        convCacheKey(cacheState.convKey),
+        cacheState.l1,
+        CONV_CACHE_TTL_SECONDS
+      )
+    );
+  }
+
+  if (cacheState.l2Dirty && cacheState.userId && cacheState.l2) {
+    tasks.push(
+      saveProductSearchCache(
+        userCacheKey(cacheState.userId),
+        cacheState.l2,
+        USER_CACHE_TTL_SECONDS
+      )
+    );
+  }
+
+  await Promise.all(tasks);
+}
+
 export async function POST(req: Request) {
   const errorId = newErrorId();
   let messages: UIMessage[];
@@ -94,8 +148,39 @@ export async function POST(req: Request) {
     );
     shoppingState = { ...shoppingState, language: resolvedLanguage };
 
+    const latestUserText = getLatestUserMessageText(messages);
+    const moderation = checkMessage(latestUserText);
+    if (moderation.isBlocked) {
+      logger.warn(SCOPE, "Message blocked by content moderation", {
+        sessionId,
+        conversationId,
+        detectedLanguage: moderation.detectedLanguage,
+        matchCount: moderation.matchedWords.length,
+      });
+      return createBlockedChatResponse(resolvedLanguage);
+    }
+
+    const { userId: clerkUserId } = await auth();
+    const userId = clerkUserId ?? undefined;
+    const savedProfile = userId ? await getUserProfile(userId) : null;
+
+    const cacheKey = conversationId ?? sessionId;
+    const cacheState: ProductCacheState = {
+      convKey: cacheKey ?? "anonymous",
+      userId,
+      l1: cacheKey
+        ? await loadProductSearchCache(convCacheKey(cacheKey))
+        : emptyProductSearchCache(),
+      l2: userId
+        ? await loadProductSearchCache(userCacheKey(userId))
+        : null,
+      l1Dirty: false,
+      l2Dirty: false,
+    };
+
     const { mcpClient, tools: mcpTools } = await loadKaprukaTools();
-    const tools = { ...mcpTools, add_to_cart: addToCartTool };
+    const cachedMcpTools = wrapKaprukaToolsWithCache(mcpTools, cacheState);
+    const tools = { ...cachedMcpTools, add_to_cart: addToCartTool };
 
     let closed = false;
     const closeClient = async () => {
@@ -112,7 +197,11 @@ export async function POST(req: Request) {
 
     const result = streamText({
       model: getGenieModel(),
-      system: buildSystemPrompt(shoppingState),
+      system: buildSystemPrompt(shoppingState, {
+        savedProfile,
+        convProductCache: cacheState.l1,
+        userProductCache: cacheState.l2,
+      }),
       messages: await convertToModelMessages(messages),
       tools,
       stopWhen: stepCountIs(8),
@@ -124,6 +213,15 @@ export async function POST(req: Request) {
           conversationId,
           toolCount: Object.keys(tools).length,
         });
+        try {
+          await persistProductCaches(cacheState);
+        } catch (error) {
+          logger.error(SCOPE, "Failed to persist product search cache", {
+            sessionId,
+            conversationId,
+            error,
+          });
+        }
         if (sessionId && shoppingState) {
           try {
             await getSessionStore().save(sessionId, shoppingState);
@@ -139,6 +237,14 @@ export async function POST(req: Request) {
         // Ensure the MCP transport is released even if streaming errors.
         logger.error(SCOPE, "Chat stream error", { errorId, sessionId, error });
         await closeClient();
+        try {
+          await persistProductCaches(cacheState);
+        } catch (persistError) {
+          logger.error(SCOPE, "Failed to persist product search cache on error", {
+            sessionId,
+            error: persistError,
+          });
+        }
       },
     });
 

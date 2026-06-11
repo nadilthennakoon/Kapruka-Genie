@@ -64,6 +64,8 @@ interface AddToCartInput {
 }
 
 export interface GenieChatProps {
+  /** Stable per chat mount — used for hero copy selection (must match SSR + hydration). */
+  mountKey: string;
   conversationId?: string;
   initialMessages?: UIMessage[];
   isSignedIn?: boolean;
@@ -164,6 +166,7 @@ function GenieHero({ sessionKey }: { sessionKey: string }) {
 }
 
 export function GenieChat({
+  mountKey,
   conversationId,
   initialMessages,
   isSignedIn = false,
@@ -404,7 +407,7 @@ export function GenieChat({
         >
           {isEmpty ? (
             <>
-              <GenieHero sessionKey={chatSessionId} />
+              <GenieHero sessionKey={mountKey} />
               <HeroStarterChips onSelect={handleHeroStarterSelect} />
             </>
           ) : (
