@@ -32,24 +32,10 @@ const HERO_CHIP_SETS: HeroChip[][] = [
     { label: "Last-minute gift", message: "I need a gift delivered soon" },
     { label: "Romantic bouquet", message: "Show me romantic flower bouquets" },
   ],
-  [
-    { label: "Anniversary ideas", message: "I need an anniversary gift" },
-    { label: "Office gift", message: "I need a professional gift for a colleague" },
-    { label: "Chocolate hamper", message: "Show me chocolate gift hampers" },
-    { label: "Wedding cake", message: "I need a wedding cake" },
-    { label: "Where's my order?", message: "Track my order" },
-  ],
-  [
-    { label: "Sympathy flowers", message: "I need sympathy flowers" },
-    { label: "Under Rs. 5000", message: "Show me gifts under 5000 rupees" },
-    { label: "Deliver today", message: "What can you deliver today?" },
-    { label: "Graduation gift", message: "I need a graduation gift", startJourney: "gift" },
-    { label: "Sweet treats", message: "Show me cakes and desserts for delivery" },
-  ],
 ];
 
-const ROTATE_MIN_MS = 5_000;
-const ROTATE_MAX_MS = 15_000;
+const ROTATE_MIN_MS = 10_000;
+const ROTATE_MAX_MS = 20_000;
 
 function randomRotateDelay(): number {
   return ROTATE_MIN_MS + Math.random() * (ROTATE_MAX_MS - ROTATE_MIN_MS);
@@ -84,15 +70,7 @@ export function HeroStarterChips({ onSelect, className }: HeroStarterChipsProps)
   const chips = HERO_CHIP_SETS[setIndex] ?? HERO_CHIP_SETS[0];
 
   return (
-    <div
-      aria-label="Suggested ways to start"
-      aria-live="polite"
-      className={cn(
-        "flex w-full max-w-md flex-wrap justify-center gap-2 px-4",
-        className
-      )}
-      role="group"
-    >
+    <div aria-label="Suggested ways to start" aria-live="polite" className={cn("flex w-full max-w-md flex-wrap justify-center gap-2 px-4", className)} role="group">
       <AnimatePresence mode="popLayout">
         {chips.map((chip, index) => (
           <motion.button
