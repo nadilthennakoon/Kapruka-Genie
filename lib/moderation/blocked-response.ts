@@ -3,15 +3,19 @@ import type { Language } from "@/lib/types/shopping";
 
 const BLOCKED_USER_MESSAGES: Record<Language, string> = {
   english:
-    "Let's keep things respectful so I can help you shop. 🙏 Try rephrasing your message. I'm here for gifts, cakes, flowers, and delivery.",
+    "Aiyo 😅 Let's keep it friendly and we'll sort this out together.",
+
   sinhala:
-    "කරුණාකර ගෞරවපূර්වකව කතා කරමු — එවිට මට ඔබට සාප්පු කිරීමට උදව් කරන්න පුළුවන්. 🙏 ඔබට අවශ්‍ය දේ වෙනස් ආකාරයකින් කියන්න.",
+    "අයියෝ 😅 අපි ටිකක් හොඳට කතා කරමු නේද? එහෙම නම් මට ඔයාට හොඳට උදව් කරන්න පුළුවන්.",
+
   tamil:
-    "மரியாதையாக பேசுவோம் — அப்போதான் நான் உங்களுக்கு ஷாப்பிங் செய்ய உதவ முடியும். 🙏 வேறு விதமாக மீண்டும் சொல்லுங்கள்.",
+    "ஐயோ 😅 கொஞ்சம் பிரண்ட்லியா பேசுவோம் வாங்க. அப்போ நான் உங்களை நல்லா ஹெல்ப் பண்ண முடியும்.",
+
   tanglish:
-    "Romba rough-a irukku machi — konjam respect-a sollunga. 🙏 Gifts, cakes, flowers ku help pannuren, message-a adjust pannitu try pannunga.",
+    "Aiyo 😅 Konjam friendly-a polaam. Appo naan ungalukku nalla help panna mudiyum.",
+
   singlish:
-    "Malli, respect ekata katha karanna — ehema unoth mama oyata shopping karanna help karanna puluwan. 🙏 Message eka podi adjust karala try karanna.",
+    "Aiyo 😅 Poddak friendly widiyata yanne. Ehema unoth mama oyata hodata help karanna puluwan.",
 };
 
 /** Friendly assistant reply streamed when moderation blocks a user message. */

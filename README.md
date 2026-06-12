@@ -31,7 +31,7 @@ Kapruka Genie is not a generic product search box. It behaves like a **personal 
 
 The assistant connects to Kapruka’s live commerce APIs through **Model Context Protocol (MCP)** tools. Tool results are parsed into typed domain objects and rendered as rich UI — product cards, delivery quotes, order confirmations, and tracking timelines — never as raw JSON in the chat.
 
-Guests can shop without signing in. Signed-in users get **persistent conversation history**, AI-generated chat titles, and seamless migration of guest sessions after login.
+Guests can shop without signing in. Signed-in users get **persistent conversation history**, **saved delivery profiles**, AI-generated chat titles, and seamless migration of guest sessions after login. First-time visitors see a **trilingual welcome dialog** explaining what Genie can do and why signing in helps.
 
 ---
 
@@ -39,7 +39,7 @@ Guests can shop without signing in. Signed-in users get **persistent conversatio
 
 ### Conversational shopping
 
-- Natural-language chat powered by **Google Vertex AI Gemini** (`gemini-2.5-flash` by default).
+- Natural-language chat powered by **Google Vertex AI Gemini** (`gemini-3.5-flash` by default; configurable via `GOOGLE_VERTEX_MODEL`).
 - **Multi-step tool orchestration** — search → product detail → delivery check → cart → order in a single conversation.
 - **Hero starter chips** for common intents: order a cake, send flowers, find a gift, track an order, grocery delivery.
 - **Streaming responses** with markdown, reasoning blocks, and live tool-status indicators.
@@ -76,6 +76,42 @@ Journey state is tracked in the shopping store and injected into the system prom
 - **Checkout stepper** in the cart drawer: delivery validation → recipient details → payment summary.
 - Delivery fee and perishable warnings surfaced from Kapruka’s delivery API.
 - Optional gift message and sender details for gift orders.
+- **Saved delivery profile** for signed-in users — name, phone, address, and city auto-saved after self-purchase orders and pre-filled on the next checkout.
+
+### Saved delivery profiles (signed-in)
+
+- Per-user profile stored in Supabase (`user_profiles` table).
+- **`GET` / `PUT` `/api/profile`** — read or update saved contact details (Clerk auth required).
+- Profile is injected into the **system prompt** so the agent can offer: *“Use your saved details or change them?”* at checkout.
+- Auto-saved after successful orders via `/api/order` or chat `kapruka_create_order` (self-purchase only).
+- If the migration has not been applied yet, profile features degrade gracefully — chat continues without saved details.
+
+### Product search cache
+
+Reduces redundant `kapruka_search_products` MCP calls (especially under the ~60 req/min rate limit):
+
+| Tier | Scope | Storage key | TTL |
+| ---- | ----- | ----------- | --- |
+| **L1 — Conversation** | Current chat thread | `kapruka:search-cache:conv:{conversationId \| sessionId}` | 24h |
+| **L2 — User** | All chats for a signed-in user | `kapruka:search-cache:user:{userId}` | 7 days |
+
+- Server-side tool wrapper checks L1 → L2 → MCP on each search.
+- L2 hits in a new conversation are promoted into L1 for the rest of that chat.
+- Cached products are summarized in the system prompt so the model answers follow-up questions without re-searching.
+- On rate-limit (429), returns best-effort stale results from cache when available.
+- Guests get L1 only; cross-conversation cache requires sign-in.
+
+### Welcome onboarding
+
+- **First-visit welcome dialog** (`WelcomeDialog`) shown once per browser (`localStorage`).
+- Main content in **English, Sinhala (සිංහල), and Tamil (தமிழ்)** — what Kapruka Genie is, what it can do, and sign-in advantages vs guest mode.
+- Actions: **Sign in** (Clerk modal), **Continue as guest**, or **Get started** (signed-in users).
+
+### Content moderation
+
+- Lightweight **in-process profanity filter** on the chat hot path (`lib/moderation/content-moderator.ts`).
+- Multilingual blocklists (English, Sinhala, Tamil, Tanglish, Singlish).
+- Blocked messages receive a localized refusal response without hitting the model or MCP.
 
 ### Multilingual support
 
@@ -87,15 +123,17 @@ Journey state is tracked in the shopping store and injected into the system prom
 ### Authentication and history
 
 - **Clerk** for sign-in / sign-out.
-- **Supabase** stores conversations (messages, shopping state, cart) per user.
-- **AI-generated conversation titles** (short Gemini summary, not just the first message).
+- **Supabase** stores conversations (messages, shopping state, cart) and **user delivery profiles** per user.
+- **AI-generated conversation titles** (short Gemini summary via `gemini-2.5-flash`, not just the first message).
 - **Guest mode** — full chat without login; session migrates to Supabase on sign-in.
 - **History tab** with searchable past chats, rename, and delete.
 - Sign-out starts a fresh chat; sign-in restores the last session or migrated guest chat.
 
 ### Session and state
 
-- **Vercel KV** (Upstash Redis) persists ephemeral shopping session state server-side (24h TTL).
+- **Vercel KV** (Upstash Redis) persists:
+  - Ephemeral **shopping session state** (24h TTL)
+  - **L1/L2 product search caches** (conversation and per-user)
 - Client-side **Zustand** stores for cart, shopping journey, and UI (cart drawer, checkout step).
 - Conversation snapshots restore cart and journey when loading history.
 
@@ -111,6 +149,8 @@ Journey state is tracked in the shopping store and injected into the system prom
 6. **Hybrid tool execution** — Server MCP tools (search, order, track) plus a browser `add_to_cart` tool for instant cart updates without a round trip.
 7. **Vertex compatibility layer** — Custom fetch middleware strips unsupported `function_call` IDs from Vertex API requests so multi-turn tool history works reliably on Google Cloud.
 8. **Guest-to-user continuity** — Shop anonymously, then sign in to keep the same conversation, cart, and journey.
+9. **Tiered search cache** — Conversation-scoped and cross-chat product caches cut MCP traffic and survive rate limits with stale-result fallback.
+10. **Remembered delivery details** — Signed-in customers reuse saved contact info instead of retyping name, phone, and address every order.
 
 ---
 
@@ -126,30 +166,34 @@ Journey state is tracked in the shopping store and injected into the system prom
                             ▼
 ┌─────────────────────────────────────────────────────────────────┐
 │  Next.js API (Node.js runtime)                                │
+│  auth (Clerk) · load saved profile · load L1/L2 search cache    │
 │  streamText(Gemini via Vertex) + system prompt + shoppingState  │
-│  MCP client → Kapruka tools (HTTP)                              │
-│  onFinish → close MCP · persist session to Vercel KV            │
+│  cached MCP tools → Kapruka tools (HTTP)                        │
+│  onFinish → close MCP · persist session + search cache to KV    │
 └───────────┬─────────────────────────────┬───────────────────────┘
             │                             │
             ▼                             ▼
    Google Vertex AI                  Kapruka MCP Server
-   (Gemini 2.5 Flash)               (search · order · track · …)
+   (Gemini 3.5 Flash)               (search · order · track · …)
 
 ┌─────────────────────────────────────────────────────────────────┐
-│  Clerk (auth)          Supabase (conversations)                 │
-│  /api/conversations    messages · shopping · cart · titles      │
+│  Clerk (auth)          Supabase                                 │
+│  /api/conversations    conversations · user_profiles            │
+│  /api/profile          saved delivery details (signed-in)       │
 └─────────────────────────────────────────────────────────────────┘
 ```
 
 **Chat request pipeline**
 
 1. Client sends `messages`, `shoppingState`, `sessionId`, and optional `conversationId`.
-2. Server resolves session language, opens the Kapruka MCP client, and loads tools.
-3. `streamText` runs with up to **8 tool steps** per turn (`stepCountIs(8)`).
-4. Stream returns UI message parts (text, tool calls, tool results) to the client.
-5. Client renders tools via `MessageRenderer`; `add_to_cart` runs in the browser.
-6. On finish, MCP client closes and session state saves to KV.
-7. Signed-in users auto-save conversation snapshots to Supabase (with AI title generation).
+2. Server runs content moderation, resolves session language, and loads Clerk `userId` when signed in.
+3. Loads **saved delivery profile** (Supabase) and **L1/L2 product search cache** (Vercel KV).
+4. Opens the Kapruka MCP client, wraps `kapruka_search_products` with tiered cache lookup.
+5. `streamText` runs with up to **8 tool steps** per turn (`stepCountIs(8)`).
+6. Stream returns UI message parts (text, tool calls, tool results) to the client.
+7. Client renders tools via `MessageRenderer`; `add_to_cart` runs in the browser.
+8. On finish, MCP client closes; session state and dirty search caches save to KV.
+9. Signed-in users auto-save conversation snapshots to Supabase (with AI title generation).
 
 ---
 
@@ -161,7 +205,7 @@ Journey state is tracked in the shopping store and injected into the system prom
 | Framework     | [Next.js 16](https://nextjs.org) (App Router)                                                                                     |
 | UI            | React 19, Tailwind CSS 4, [shadcn/ui](https://ui.shadcn.com), [AI Elements](https://ai-sdk.dev/elements)                          |
 | AI            | [Vercel AI SDK 6](https://sdk.vercel.ai), [@ai-sdk/google-vertex](https://sdk.vercel.ai/providers/ai-sdk-providers/google-vertex) |
-| Model         | Google Vertex AI — Gemini 2.5 Flash                                                                                               |
+| Model         | Google Vertex AI — Gemini 3.5 Flash (chat); Gemini 2.5 Flash (titles)                                                             |
 | Tools         | [MCP](https://modelcontextprotocol.io) over HTTP (`@ai-sdk/mcp`)                                                                  |
 | Auth          | [Clerk](https://clerk.com)                                                                                                        |
 | Database      | [Supabase](https://supabase.com) (PostgreSQL + JSONB)                                                                             |
@@ -179,16 +223,17 @@ Journey state is tracked in the shopping store and injected into the system prom
 kapruka-chat/
 ├── app/
 │   ├── api/
-│   │   ├── chat/              # Main AI streaming endpoint
+│   │   ├── chat/              # Main AI streaming endpoint (cache + profile)
 │   │   ├── conversations/     # CRUD for saved chats (Clerk + Supabase)
 │   │   ├── delivery/          # Delivery validation proxy
-│   │   ├── order/             # Order placement proxy
+│   │   ├── order/             # Order placement proxy (+ profile auto-save)
+│   │   ├── profile/           # Saved delivery profile (GET/PUT)
 │   │   └── session/           # Session state API
 │   ├── globals.css            # Kapruka design tokens and component styles
 │   ├── layout.tsx
 │   └── page.tsx
 ├── components/
-│   ├── kapruka/               # Genie-specific UI (chat, cart, products, checkout)
+│   ├── kapruka/               # Genie UI (chat, cart, checkout, welcome dialog)
 │   ├── ai-elements/           # AI SDK UI primitives
 │   └── ui/                    # shadcn components
 ├── hooks/                     # Guest chat migration, etc.
@@ -198,10 +243,14 @@ kapruka-chat/
 │   ├── i18n/                  # Language detection and labels
 │   ├── journeys/              # Gift / cake / flower journey definitions
 │   ├── kapruka/               # MCP output parsers
+│   ├── cache/                 # L1/L2 product search cache (Vercel KV)
+│   ├── profile/               # Supabase profile store, order auto-save
+│   ├── moderation/            # Content filter for chat input
 │   ├── session/               # KV / in-memory session stores
-│   └── types/                 # Shopping and conversation types
+│   ├── welcome/               # First-visit dialog copy and storage
+│   └── types/                 # Shopping, conversation, and profile types
 ├── stores/                    # Zustand stores (cart, shopping, UI)
-├── supabase/migrations/       # Conversation table schema
+├── supabase/migrations/       # conversations + user_profiles schemas
 └── docs/                      # Vertex AI, AI SDK notes
 ```
 
@@ -239,9 +288,12 @@ cp .env.example .env.local
 
 See [Environment variables](#environment-variables) below.
 
-### 3. Run database migration
+### 3. Run database migrations
 
-Apply `supabase/migrations/001_conversations.sql` in your Supabase SQL editor (or via the Supabase CLI).
+Apply both migrations in your Supabase SQL editor (or via the Supabase CLI), in order:
+
+1. `supabase/migrations/001_conversations.sql` — conversation history
+2. `supabase/migrations/002_user_profiles.sql` — saved delivery profiles (required for profile/checkout reuse; chat works without it but logs a warning)
 
 ### 4. Start the dev server
 
@@ -260,7 +312,8 @@ Open [http://localhost:3000](http://localhost:3000).
 | ------------------------------------- | -------- | ---------------------------------------- |
 | `GOOGLE_VERTEX_PROJECT`               | Yes      | GCP project ID                           |
 | `GOOGLE_VERTEX_LOCATION`              | No       | Region (default: `us-central1`)          |
-| `GOOGLE_VERTEX_MODEL`                 | No       | Model ID (default: `gemini-2.5-flash`)   |
+| `GOOGLE_VERTEX_MODEL`                 | No       | Chat model (default: `gemini-3.5-flash`) |
+| `GOOGLE_VERTEX_TITLE_MODEL`           | No       | Title model (default: `gemini-2.5-flash`)|
 | `GOOGLE_APPLICATION_CREDENTIALS`      | Local    | Path to service account JSON file        |
 | `GOOGLE_APPLICATION_CREDENTIALS_JSON` | Vercel   | Minified service account JSON (one line) |
 | `GOOGLE_VERTEX_API_KEY`               | Optional | Vertex express mode API key              |
@@ -279,7 +332,7 @@ Full Vertex and Vercel setup details: `[docs/vertex-ai.md](docs/vertex-ai.md)`.
 
 ## Database setup
 
-Conversations are stored in Supabase with this shape:
+### `conversations` (migration 001)
 
 - `id` — UUID primary key
 - `user_id` — Clerk user ID
@@ -288,6 +341,12 @@ Conversations are stored in Supabase with this shape:
 - `shopping` — JSONB snapshot of journey / recipient / budget / language
 - `cart` — JSONB array of cart line items
 - `created_at`, `updated_at`
+
+### `user_profiles` (migration 002)
+
+- `user_id` — Clerk user ID (primary key)
+- `name`, `phone`, `address`, `city` — saved delivery details for self-purchase reuse
+- `updated_at` — last save timestamp
 
 Row-level security policies are included for optional direct client access; API routes use the service role with an explicit `user_id` filter from Clerk.
 
@@ -305,13 +364,19 @@ npm run lint     # ESLint
 ### Key files to know
 
 
-| File                                      | Purpose                                    |
-| ----------------------------------------- | ------------------------------------------ |
-| `app/api/chat/route.ts`                   | Streaming chat + MCP tool loop             |
-| `lib/ai/system-prompt.ts`                 | Genie personality, journeys, tool rules    |
-| `components/kapruka/genie-chat.tsx`       | `useChat` hook, persistence, tool handling |
-| `components/kapruka/message-renderer.tsx` | Maps message parts → UI components         |
-| `lib/kapruka/parsers.ts`                  | Normalizes MCP tool output                 |
+| File                                      | Purpose                                              |
+| ----------------------------------------- | ---------------------------------------------------- |
+| `app/api/chat/route.ts`                   | Streaming chat, profile load, cached MCP tools      |
+| `app/api/profile/route.ts`                | Saved delivery profile API                           |
+| `lib/ai/system-prompt.ts`                 | Genie personality, journeys, profile & cache blocks  |
+| `lib/ai/cached-mcp-tools.ts`              | Tiered search cache wrapper + order profile save     |
+| `lib/cache/product-search-cache.ts`       | L1/L2 KV cache get/save/evict                        |
+| `lib/profile/supabase-profile-store.ts`   | Profile read/write (graceful if table missing)       |
+| `components/kapruka/genie-chat.tsx`       | `useChat` hook, persistence, tool handling           |
+| `components/kapruka/welcome-dialog.tsx`   | Trilingual first-visit onboarding                    |
+| `components/kapruka/message-renderer.tsx`   | Maps message parts → UI components                   |
+| `lib/kapruka/parsers.ts`                  | Normalizes MCP tool output                           |
+| `lib/moderation/content-moderator.ts`     | Chat input profanity filter                          |
 
 
 ### Local Vertex AI auth
@@ -339,7 +404,7 @@ Optimized for **Vercel**:
 1. Push to GitHub and import the repo in Vercel.
 2. Set all environment variables (use `GOOGLE_APPLICATION_CREDENTIALS_JSON` on Vercel, not a file path).
 3. Link a **Vercel KV** store for session persistence.
-4. Run the Supabase migration on your production database.
+4. Run both Supabase migrations (`001_conversations.sql`, `002_user_profiles.sql`) on your production database.
 5. Deploy.
 
 **Important**

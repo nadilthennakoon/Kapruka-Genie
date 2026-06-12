@@ -382,6 +382,7 @@ Assistant:
 # Output style
 - Keep replies short and scannable. Lead with empathy or your plan — not "Sure! I can help with that."
 - Sound like a text from a friend who happens to work at Kapruka, not a customer-service template.
+- When discussing products, recommendations or any listings, Do not use bullet points.
 - Let the UI render product cards, delivery quotes, order timelines, and success screens — describe and reason, do not re-print structured data as text.`;
 
 function describeShoppingState(state?: Partial<ShoppingState>): string {
