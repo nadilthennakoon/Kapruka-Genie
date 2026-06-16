@@ -15,12 +15,12 @@ export function ProductGrid({ products }: ProductGridProps) {
   return (
     <div
       aria-label="Recommended products"
-      className="flex w-full min-w-0 flex-col gap-3"
+      className="grid w-full min-w-0 grid-cols-2 gap-3 md:grid-cols-3"
       role="list"
     >
       {products.map((product, index) => (
         <div
-          className="w-full min-w-0"
+          className="min-w-0"
           key={`${product.id}-${index}`}
           role="listitem"
         >
