@@ -48,3 +48,4 @@ service-account*.json
 next-env.d.ts
 
 .cursor
+.vscode

@@ -11,7 +11,7 @@ export const WELCOME_COPY: WelcomeLanguageBlock[] = [
     languageLabel: "English",
     title: "Welcome to Kapruka Genie",
     intro:
-      "Kapruka Genie is your AI shopping concierge for Kapruka — Sri Lanka's leading online gift and delivery store. Tell us the story behind your purchase and we'll find the right product, handle delivery, and guide you to checkout.",
+      "Kapruka Genie is your AI shopping concierge for Kapruka, Sri Lanka's leading online gift and delivery store. Tell us the story behind your purchase and we'll find the right product, handle delivery, and guide you to checkout.",
     capabilities: [
       "Search gifts, cakes, flowers, and more across Kapruka",
       "Recommend products for any occasion or budget",
@@ -26,7 +26,7 @@ export const WELCOME_COPY: WelcomeLanguageBlock[] = [
     languageLabel: "සිංහල",
     title: "Kapruka Genie වෙත සාදරයෙන් පිළිගනිමු",
     intro:
-      "Kapruka Genie යනු Kapruka — ශ්‍රී ලංකාවේ ප්‍රමුඛ online තෑගි සහ බෙදාහැරීමේ සාප්පුව — සඳහා ඔබේ AI සාප්පු සහායකයාය. ඔබට අවශ්‍ය දේ පිළිබඳව කියන්න; අපි නිවැරදි product එක සොයා, delivery සකස් කර, checkout දක්වා මඟ පෙන්වමු.",
+      "Kapruka Genie යනු Kapruka, ශ්‍රී ලංකාවේ ප්‍රමුඛ online තෑගි සහ බෙදාහැරීමේ සාප්පුව සඳහා ඔබේ AI සාප්පු සහායකයාය. ඔබට අවශ්‍ය දේ පිළිබඳව කියන්න; අපි නිවැරදි product එක සොයා, delivery සකස් කර, checkout දක්වා මඟ පෙන්වමු.",
     capabilities: [
       "Kapruka හි තෑගි, කේක්, මල් සහ තවත් බොහෝ දේ සොයන්න",
       "ඕනෑම අවස්ථාවකට හෝ budget එකකට product නිර්දේශ කරන්න",
@@ -41,7 +41,7 @@ export const WELCOME_COPY: WelcomeLanguageBlock[] = [
     languageLabel: "தமிழ்",
     title: "Kapruka Genie-க்கு வரவேற்கிறோம்",
     intro:
-      "Kapruka Genie என்பது Kapruka — இலங்கையின் முன்னணி online gift மற்றும் delivery கடை —க்கான உங்கள் AI shopping concierge. நீங்கள் எதற்காக வாங்குகிறீர்கள் என்று சொல்லுங்கள்; சரியான product-ஐத் தேடி, delivery-ஐ ஏற்பாடு செய்து, checkout வரை வழிகாட்டுவோம்.",
+      "Kapruka Genie என்பது Kapruka, இலங்கையின் முன்னணி online gift மற்றும் delivery கடை, க்கான உங்கள் AI shopping concierge. நீங்கள் எதற்காக வாங்குகிறீர்கள் என்று சொல்லுங்கள்; சரியான product-ஐத் தேடி, delivery-ஐ ஏற்பாடு செய்து, checkout வரை வழிகாட்டுவோம்.",
     capabilities: [
       "Kapruka-வில் gifts, cakes, flowers மற்றும் பலவற்றைத் தேடுங்கள்",
       "எந்த occasion-க்கும், budget-க்கும் product பரிந்துரைகள்",
