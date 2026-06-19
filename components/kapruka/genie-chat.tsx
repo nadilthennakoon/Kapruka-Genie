@@ -185,14 +185,15 @@ function VoiceInputBridge({ disabled }: { disabled?: boolean }) {
     undefined
   );
 
-  const handleTranscription = useCallback(
-    (text: string) => {
-      textInput.setInput(
-        textInput.value ? `${textInput.value} ${text}` : text
-      );
-    },
-    [textInput]
-  );
+  // Keep a ref to always access the latest textInput (avoids stale closure
+  // when the async transcription resolves after a re-render).
+  const textInputRef = useRef(textInput);
+  textInputRef.current = textInput;
+
+  const handleTranscription = useCallback((text: string) => {
+    const { value, setInput } = textInputRef.current;
+    setInput(value ? `${value} ${text}` : text);
+  }, []);
 
   const handleAudioRecorded = useCallback(async (audioBlob: Blob) => {
     try {
