@@ -7,177 +7,45 @@ import { MicIcon, SquareIcon } from "lucide-react";
 import type { ComponentProps } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-interface SpeechRecognition extends EventTarget {
-  continuous: boolean;
-  interimResults: boolean;
-  lang: string;
-  start(): void;
-  stop(): void;
-  onstart: ((this: SpeechRecognition, ev: Event) => void) | null;
-  onend: ((this: SpeechRecognition, ev: Event) => void) | null;
-  onresult:
-    | ((this: SpeechRecognition, ev: SpeechRecognitionEvent) => void)
-    | null;
-  onerror:
-    | ((this: SpeechRecognition, ev: SpeechRecognitionErrorEvent) => void)
-    | null;
-}
-
-interface SpeechRecognitionEvent extends Event {
-  results: SpeechRecognitionResultList;
-  resultIndex: number;
-}
-
-interface SpeechRecognitionResultList {
-  readonly length: number;
-  item(index: number): SpeechRecognitionResult;
-  [index: number]: SpeechRecognitionResult;
-}
-
-interface SpeechRecognitionResult {
-  readonly length: number;
-  item(index: number): SpeechRecognitionAlternative;
-  [index: number]: SpeechRecognitionAlternative;
-  isFinal: boolean;
-}
-
-interface SpeechRecognitionAlternative {
-  transcript: string;
-  confidence: number;
-}
-
-interface SpeechRecognitionErrorEvent extends Event {
-  error: string;
-}
-
-declare global {
-  interface Window {
-    SpeechRecognition: new () => SpeechRecognition;
-    webkitSpeechRecognition: new () => SpeechRecognition;
-  }
-}
-
-type SpeechInputMode = "speech-recognition" | "media-recorder" | "none";
-
 export type SpeechInputProps = ComponentProps<typeof Button> & {
   onTranscriptionChange?: (text: string) => void;
   /**
-   * Callback for when audio is recorded using MediaRecorder fallback.
-   * This is called in browsers that don't support the Web Speech API (Firefox, Safari).
-   * The callback receives an audio Blob that should be sent to a transcription service.
-   * Return the transcribed text, which will be passed to onTranscriptionChange.
+   * Callback invoked with the recorded audio blob after the user stops recording.
+   * Should send the blob to a transcription service and return the transcribed text.
    */
   onAudioRecorded?: (audioBlob: Blob) => Promise<string>;
   lang?: string;
 };
 
-const detectSpeechInputMode = (): SpeechInputMode => {
-  if (typeof window === "undefined") {
-    return "none";
-  }
-
-  if ("SpeechRecognition" in window || "webkitSpeechRecognition" in window) {
-    return "speech-recognition";
-  }
-
-  if ("MediaRecorder" in window && "mediaDevices" in navigator) {
-    return "media-recorder";
-  }
-
-  return "none";
-};
+function isMediaRecorderSupported(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    "MediaRecorder" in window &&
+    "mediaDevices" in navigator
+  );
+}
 
 export const SpeechInput = ({
   className,
   onTranscriptionChange,
   onAudioRecorded,
-  lang = "en-US",
+  lang: _lang,
   ...props
 }: SpeechInputProps) => {
   const [isListening, setIsListening] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
-  const [mode] = useState<SpeechInputMode>(detectSpeechInputMode);
-  const [isRecognitionReady, setIsRecognitionReady] = useState(false);
-  const recognitionRef = useRef<SpeechRecognition | null>(null);
+  const [supported] = useState(isMediaRecorderSupported);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
-  const onTranscriptionChangeRef = useRef<
-    SpeechInputProps["onTranscriptionChange"]
-  >(onTranscriptionChange);
-  const onAudioRecordedRef =
-    useRef<SpeechInputProps["onAudioRecorded"]>(onAudioRecorded);
+  const onTranscriptionChangeRef = useRef(onTranscriptionChange);
+  const onAudioRecordedRef = useRef(onAudioRecorded);
 
   // Keep refs in sync
   onTranscriptionChangeRef.current = onTranscriptionChange;
   onAudioRecordedRef.current = onAudioRecorded;
 
-  // Initialize Speech Recognition when mode is speech-recognition
-  useEffect(() => {
-    if (mode !== "speech-recognition") {
-      return;
-    }
-
-    const SpeechRecognition =
-      window.SpeechRecognition || window.webkitSpeechRecognition;
-    const speechRecognition = new SpeechRecognition();
-
-    speechRecognition.continuous = true;
-    speechRecognition.interimResults = true;
-    speechRecognition.lang = lang;
-
-    const handleStart = () => {
-      setIsListening(true);
-    };
-
-    const handleEnd = () => {
-      setIsListening(false);
-    };
-
-    const handleResult = (event: Event) => {
-      const speechEvent = event as SpeechRecognitionEvent;
-      let finalTranscript = "";
-
-      for (
-        let i = speechEvent.resultIndex;
-        i < speechEvent.results.length;
-        i += 1
-      ) {
-        const result = speechEvent.results[i];
-        if (result.isFinal) {
-          finalTranscript += result[0]?.transcript ?? "";
-        }
-      }
-
-      if (finalTranscript) {
-        onTranscriptionChangeRef.current?.(finalTranscript);
-      }
-    };
-
-    const handleError = () => {
-      setIsListening(false);
-    };
-
-    speechRecognition.addEventListener("start", handleStart);
-    speechRecognition.addEventListener("end", handleEnd);
-    speechRecognition.addEventListener("result", handleResult);
-    speechRecognition.addEventListener("error", handleError);
-
-    recognitionRef.current = speechRecognition;
-    setIsRecognitionReady(true);
-
-    return () => {
-      speechRecognition.removeEventListener("start", handleStart);
-      speechRecognition.removeEventListener("end", handleEnd);
-      speechRecognition.removeEventListener("result", handleResult);
-      speechRecognition.removeEventListener("error", handleError);
-      speechRecognition.stop();
-      recognitionRef.current = null;
-      setIsRecognitionReady(false);
-    };
-  }, [mode, lang]);
-
-  // Cleanup MediaRecorder and stream on unmount
+  // Cleanup on unmount
   useEffect(
     () => () => {
       if (mediaRecorderRef.current?.state === "recording") {
@@ -192,8 +60,7 @@ export const SpeechInput = ({
     []
   );
 
-  // Start MediaRecorder recording
-  const startMediaRecorder = useCallback(async () => {
+  const startRecording = useCallback(async () => {
     if (!onAudioRecordedRef.current) {
       return;
     }
@@ -255,8 +122,7 @@ export const SpeechInput = ({
     }
   }, []);
 
-  // Stop MediaRecorder recording
-  const stopMediaRecorder = useCallback(() => {
+  const stopRecording = useCallback(() => {
     if (mediaRecorderRef.current?.state === "recording") {
       mediaRecorderRef.current.stop();
     }
@@ -264,27 +130,14 @@ export const SpeechInput = ({
   }, []);
 
   const toggleListening = useCallback(() => {
-    if (mode === "speech-recognition" && recognitionRef.current) {
-      if (isListening) {
-        recognitionRef.current.stop();
-      } else {
-        recognitionRef.current.start();
-      }
-    } else if (mode === "media-recorder") {
-      if (isListening) {
-        stopMediaRecorder();
-      } else {
-        startMediaRecorder();
-      }
+    if (isListening) {
+      stopRecording();
+    } else {
+      startRecording();
     }
-  }, [mode, isListening, startMediaRecorder, stopMediaRecorder]);
+  }, [isListening, startRecording, stopRecording]);
 
-  // Determine if button should be disabled
-  const isDisabled =
-    mode === "none" ||
-    (mode === "speech-recognition" && !isRecognitionReady) ||
-    (mode === "media-recorder" && !onAudioRecorded) ||
-    isProcessing;
+  const isDisabled = !supported || !onAudioRecorded || isProcessing;
 
   return (
     <div className="relative inline-flex items-center justify-center">
@@ -305,9 +158,8 @@ export const SpeechInput = ({
       <Button
         className={cn(
           "relative z-10 rounded-full transition-all duration-300",
-          isListening
-            ? "bg-destructive text-white hover:bg-destructive/80 hover:text-white"
-            : "bg-primary text-primary-foreground hover:bg-primary/80 hover:text-primary-foreground",
+          isListening &&
+            "bg-destructive text-white hover:bg-destructive/80 hover:text-white",
           className
         )}
         disabled={isDisabled}
