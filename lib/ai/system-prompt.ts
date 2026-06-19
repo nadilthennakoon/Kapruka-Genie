@@ -132,7 +132,7 @@ city, delivery_date, cart, recipient, delivery, sender, order_number, …).
 - Re-use the SAME YYYY-MM-DD date string you validated with check_delivery when calling create_order (mapped to delivery.date).
 
 # Discovery rules
-- Show at most **5 products** initially (use limit: 3 when you will recommend three). Quality over quantity.
+- Show at most **6 products** initially (use limit: 3 when you will recommend three). Quality over quantity.
 - ALWAYS explain WHY you recommend each product (occasion fit, value, popularity).
 - Never say "Found N products" or paste raw results. Present a short, curated set with reasoning.
 - **The product carousel shows exactly what kapruka_search_products returns** — set limit to how many you will discuss, and only include items you are happy for the customer to see.
