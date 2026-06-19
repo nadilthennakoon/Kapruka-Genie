@@ -6,7 +6,7 @@ import {
   lastAssistantMessageIsCompleteWithToolCalls,
   type UIMessage,
 } from "ai";
-import { AlertTriangleIcon, ArrowUpIcon, SquareIcon } from "lucide-react";
+import { AlertTriangleIcon, ArrowUpIcon, ChevronDownIcon, SquareIcon } from "lucide-react";
 import Image from "next/image";
 import { nanoid } from "nanoid";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -23,9 +23,22 @@ import { Shimmer } from "@/components/ai-elements/shimmer";
 import {
   PromptInput,
   type PromptInputMessage,
+  PromptInputProvider,
   PromptInputSubmit,
   PromptInputTextarea,
+  usePromptInputController,
 } from "@/components/ai-elements/prompt-input";
+import { SpeechInput } from "@/components/ai-elements/speech-input";
+import {
+  MicSelector,
+  MicSelectorContent,
+  MicSelectorEmpty,
+  MicSelectorInput,
+  MicSelectorItem,
+  MicSelectorLabel,
+  MicSelectorList,
+} from "@/components/ai-elements/mic-selector";
+import { PopoverTrigger } from "@/components/ui/popover";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
@@ -162,6 +175,114 @@ function GenieHero({ sessionKey }: { sessionKey: string }) {
         </div>
       </div>
     </div>
+  );
+}
+
+function VoiceInputBridge({ disabled }: { disabled?: boolean }) {
+  const { textInput } = usePromptInputController();
+  const [micSelectorOpen, setMicSelectorOpen] = useState(false);
+  const [selectedDeviceId, setSelectedDeviceId] = useState<string | undefined>(
+    undefined
+  );
+
+  const handleTranscription = useCallback(
+    (text: string) => {
+      textInput.setInput(
+        textInput.value ? `${textInput.value} ${text}` : text
+      );
+    },
+    [textInput]
+  );
+
+  const handleAudioRecorded = useCallback(async (audioBlob: Blob) => {
+    try {
+      const formData = new FormData();
+      formData.append("audio", audioBlob, "recording.webm");
+      const response = await fetch("/api/transcribe", {
+        method: "POST",
+        body: formData,
+      });
+      if (!response.ok) {
+        logger.error("voice-input", "Transcription request failed", {
+          status: response.status,
+        });
+        return "";
+      }
+      const data = (await response.json()) as { text?: string };
+      return data.text ?? "";
+    } catch (err) {
+      logger.error("voice-input", "Transcription fetch error", { error: err });
+      return "";
+    }
+  }, []);
+
+  return (
+    <MicSelector
+      onOpenChange={setMicSelectorOpen}
+      onValueChange={setSelectedDeviceId}
+      open={micSelectorOpen}
+      value={selectedDeviceId}
+    >
+      {/* group wrapper — chevron fades in on hover of the whole zone */}
+      <div className="group inline-flex items-center gap-0">
+        {/* Chevron trigger — hidden until hover, then fades in */}
+        <PopoverTrigger asChild>
+          <button
+            aria-label="Select microphone"
+            className={cn(
+              "flex size-5 items-center justify-center rounded-full",
+              "text-muted-foreground/50 transition-all duration-150",
+              "hover:bg-muted hover:text-muted-foreground",
+              "opacity-0 group-hover:opacity-100",
+              micSelectorOpen && "opacity-100 text-muted-foreground",
+              disabled && "pointer-events-none opacity-0"
+            )}
+            disabled={disabled}
+            type="button"
+          >
+            <ChevronDownIcon className="size-3" />
+          </button>
+        </PopoverTrigger>
+
+        <SpeechInput
+          className="size-9 rounded-full bg-transparent text-muted-foreground hover:bg-muted hover:text-foreground"
+          disabled={disabled}
+          onAudioRecorded={handleAudioRecorded}
+          onTranscriptionChange={handleTranscription}
+          size="icon"
+          variant="ghost"
+        />
+      </div>
+
+      <MicSelectorContent
+        className="text-xs"
+        popoverOptions={{
+          align: "end",
+          side: "top",
+          sideOffset: 8,
+          style: { width: "15rem" },
+        }}
+      >
+        <MicSelectorInput className="text-xs" />
+        <MicSelectorList className="text-xs">
+          {(devices) =>
+            devices.length === 0 ? (
+              <MicSelectorEmpty />
+            ) : (
+              devices.map((device) => (
+                <MicSelectorItem
+                  className="text-xs"
+                  key={device.deviceId}
+                  value={device.deviceId}
+                >
+                  <MicSelectorLabel device={device} />
+                </MicSelectorItem>
+              ))
+            )
+          }
+        </MicSelectorList>
+      </MicSelectorContent>
+    </MicSelector>
   );
 }
 
@@ -462,39 +583,44 @@ export function GenieChat({
         className="mx-auto w-full min-w-0 max-w-3xl px-4 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))]"
         ref={promptInputRef}
       >
-        <PromptInput
-          className={cn(
-            "kapruka-input-pill",
-            inputExpanded && "kapruka-input-expanded"
-          )}
-          onSubmit={handleSubmit}
-        >
-          <PromptInputTextarea
-            className="min-w-0 text-sm"
-            placeholder="Ask Kapruka Genie"
-            rows={1}
-          />
-          <div
+        <PromptInputProvider>
+          <PromptInput
             className={cn(
-              "kapruka-input-actions flex shrink-0 pr-1",
-              inputExpanded ? "items-end pb-0.5" : "items-center"
+              "kapruka-input-pill",
+              inputExpanded && "kapruka-input-expanded"
             )}
+            onSubmit={handleSubmit}
           >
-            <PromptInputSubmit
-              className="kapruka-btn-send size-9"
-              onStop={stop}
-              status={status}
-            >
-              {status === "submitted" ? (
-                <Spinner className="size-4" />
-              ) : status === "streaming" ? (
-                <SquareIcon className="size-3.5" />
-              ) : (
-                <ArrowUpIcon className="size-4" />
+            <PromptInputTextarea
+              className="min-w-0 text-sm"
+              placeholder="Ask Kapruka Genie"
+              rows={1}
+            />
+            <div
+              className={cn(
+                "kapruka-input-actions flex shrink-0 items-center gap-0.5 pr-1",
+                inputExpanded && "items-end pb-0.5"
               )}
-            </PromptInputSubmit>
-          </div>
-        </PromptInput>
+            >
+              <VoiceInputBridge
+                disabled={status === "submitted" || status === "streaming"}
+              />
+              <PromptInputSubmit
+                className="kapruka-btn-send size-9"
+                onStop={stop}
+                status={status}
+              >
+                {status === "submitted" ? (
+                  <Spinner className="size-4" />
+                ) : status === "streaming" ? (
+                  <SquareIcon className="size-3.5" />
+                ) : (
+                  <ArrowUpIcon className="size-4" />
+                )}
+              </PromptInputSubmit>
+            </div>
+          </PromptInput>
+        </PromptInputProvider>
       </div>
     </div>
   );
