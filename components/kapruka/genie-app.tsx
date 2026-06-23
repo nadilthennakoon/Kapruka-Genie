@@ -40,7 +40,7 @@ import { useShoppingStore } from "@/stores/use-shopping-store";
 import { useUIStore } from "@/stores/use-ui-store";
 import { hasSeenWelcome } from "@/lib/welcome/welcome-storage";
 
-export function GenieApp() {
+export function GenieApp({ initialMountKey = "draft-0" }: { initialMountKey?: string }) {
   const language = useShoppingStore((s) => s.language);
   const { isLoaded, isSignedIn } = useAuth();
   const [activeTab, setActiveTab] = useState<ChatTab>("chat");
@@ -51,7 +51,7 @@ export function GenieApp() {
     undefined
   );
   const [historyRefreshKey, setHistoryRefreshKey] = useState(0);
-  const [chatMountKey, setChatMountKey] = useState("draft-0");
+  const [chatMountKey, setChatMountKey] = useState(initialMountKey);
   const [chatHasMessages, setChatHasMessages] = useState(false);
   const [activeChatTitle, setActiveChatTitle] = useState<string | null>(null);
   const [welcomeOpen, setWelcomeOpen] = useState(false);
