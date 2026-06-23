@@ -921,7 +921,7 @@ export const PromptInput = ({
         ref={formRef}
         {...props}
       >
-        <InputGroup className="overflow-hidden">{children}</InputGroup>
+        <InputGroup>{children}</InputGroup>
       </form>
     </>
   );
@@ -963,6 +963,29 @@ export const PromptInputTextarea = ({
   const controller = useOptionalPromptInputController();
   const attachments = usePromptInputAttachments();
   const [isComposing, setIsComposing] = useState(false);
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+
+  // Auto-resize the textarea height based on content
+  const autoResize = useCallback(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    // Reset height to allow shrinking, then set to scrollHeight
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight}px`;
+    // Toggle overflow based on whether content exceeds max-height
+    const maxH = Number.parseFloat(getComputedStyle(el).maxHeight);
+    if (Number.isFinite(maxH) && el.scrollHeight > maxH) {
+      el.style.overflowY = "auto";
+    } else {
+      el.style.overflowY = "hidden";
+    }
+  }, []);
+
+  // Re-run auto-resize whenever the controlled value changes (e.g. voice input)
+  const controlledValue = controller?.textInput.value;
+  useEffect(() => {
+    autoResize();
+  }, [controlledValue, autoResize]);
 
   const handleKeyDown: KeyboardEventHandler<HTMLTextAreaElement> = useCallback(
     (e) => {
@@ -1033,9 +1056,32 @@ export const PromptInputTextarea = ({
       if (files.length > 0) {
         event.preventDefault();
         attachments.add(files);
+        return;
+      }
+
+      // For text paste: manually insert the pasted text into the controlled value
+      // to avoid React controlled component race conditions with large pastes
+      if (controller) {
+        const pastedText = event.clipboardData?.getData("text/plain");
+        if (pastedText) {
+          event.preventDefault();
+          const el = event.currentTarget;
+          const start = el.selectionStart ?? 0;
+          const end = el.selectionEnd ?? 0;
+          const currentValue = controller.textInput.value;
+          const newValue =
+            currentValue.slice(0, start) + pastedText + currentValue.slice(end);
+          controller.textInput.setInput(newValue);
+          // Restore cursor position after React re-render
+          requestAnimationFrame(() => {
+            const newCursorPos = start + pastedText.length;
+            el.selectionStart = newCursorPos;
+            el.selectionEnd = newCursorPos;
+          });
+        }
       }
     },
-    [attachments]
+    [attachments, controller]
   );
 
   const handleCompositionEnd = useCallback(() => setIsComposing(false), []);
@@ -1046,16 +1092,26 @@ export const PromptInputTextarea = ({
         onChange: (e: ChangeEvent<HTMLTextAreaElement>) => {
           controller.textInput.setInput(e.currentTarget.value);
           onChange?.(e);
+          autoResize();
         },
         value: controller.textInput.value,
       }
     : {
-        onChange,
+        onChange: (e: ChangeEvent<HTMLTextAreaElement>) => {
+          onChange?.(e);
+          autoResize();
+        },
       };
+
+  // Merge refs: keep our internal ref and forward to InputGroupTextarea
+  const setRef = useCallback((el: HTMLTextAreaElement | null) => {
+    textareaRef.current = el;
+  }, []);
 
   return (
     <InputGroupTextarea
-      className={cn("field-sizing-content max-h-48 min-h-16", className)}
+      ref={setRef}
+      className={cn("max-h-48 min-h-16", className)}
       name="message"
       onCompositionEnd={handleCompositionEnd}
       onCompositionStart={handleCompositionStart}
