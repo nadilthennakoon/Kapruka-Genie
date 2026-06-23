@@ -282,18 +282,27 @@
   }
 
   .kapruka-input-pill [data-slot="input-group-control"] {
+    field-sizing: fixed !important;
     min-height: 3.25rem;
+    max-height: 12rem;
+    overflow-y: hidden;
     resize: none;
     border: 0;
     background: transparent;
     padding: 0.875rem 0 0.875rem 1.25rem;
     box-shadow: none;
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in oklch, var(--kapruka-purple) 28%, transparent)
+      transparent;
+    width: 0;
+    min-width: 0;
+    flex: 1 1 0%;
   }
 
   .kapruka-input-pill.kapruka-input-expanded [data-slot="input-group-control"] {
     min-height: 2.5rem;
     max-height: 12rem;
-    overflow-y: auto;
+    overflow-y: hidden;
     padding: 0.75rem 0 0.75rem 1.25rem;
     scrollbar-width: thin;
     scrollbar-color: color-mix(in oklch, var(--kapruka-purple) 28%, transparent)
