@@ -30,15 +30,6 @@ export interface CartItem {
   product?: Product;
 }
 
-export interface Category {
-  id: string;
-  name: string;
-  slug?: string;
-  imageUrl?: string;
-  /** Number of products in this category, if available. */
-  productCount?: number;
-}
-
 export interface DeliveryQuote {
   city: string;
   date: string;

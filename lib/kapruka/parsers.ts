@@ -1,6 +1,5 @@
 import { logger, truncate } from "@/lib/logger";
 import type {
-  Category,
   DeliveryQuote,
   OrderResult,
   OrderTimeline,
@@ -348,46 +347,6 @@ export function parseDeliveryCities(output: unknown, tool?: string): string[] {
   return Array.from(new Set(names));
 }
 
-/** Parse a list-categories tool result into a typed list of categories. */
-export function parseCategories(output: unknown, tool?: string): Category[] {
-  const structured = extractStructured(output);
-
-  let list: unknown[] = [];
-  if (Array.isArray(structured)) {
-    list = structured;
-  } else if (structured && typeof structured === "object") {
-    const obj = structured as UnknownRecord;
-    const candidate =
-      obj.categories ?? obj.results ?? obj.items ?? obj.data;
-    if (Array.isArray(candidate)) {
-      list = candidate;
-    }
-  }
-
-  const categories = list
-    .filter((item): item is UnknownRecord => !!item && typeof item === "object")
-    .map((item, index) => {
-      const name = asString(item.name ?? item.title ?? item.label) ?? "";
-      const id =
-        asString(item.id ?? item.category_id ?? item.categoryId ?? item.slug) ??
-        `category-${index}`;
-      const slug = asString(item.slug ?? item.key);
-      const imageUrl = asString(
-        item.imageUrl ?? item.image ?? item.image_url ?? item.thumbnail
-      );
-      const productCount = asNumber(
-        item.productCount ?? item.product_count ?? item.count ?? item.total
-      );
-      return { id, name, slug, imageUrl, productCount } satisfies Category;
-    })
-    .filter((cat) => cat.name.trim().length > 0);
-
-  if (categories.length === 0) {
-    logParseFallback("parseCategories", output, tool);
-  }
-
-  return categories;
-}
 
 /** Parse a create-order tool result into an order result. */
 export function parseOrderResult(
