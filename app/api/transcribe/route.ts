@@ -94,6 +94,7 @@ export async function POST(req: Request) {
             encoding: "WEBM_OPUS",
             sampleRateHertz: 48000,
             languageCode: "en-US",
+            alternativeLanguageCodes: ["si-LK", "ta-IN"],
             enableAutomaticPunctuation: true,
           },
           audio: {
