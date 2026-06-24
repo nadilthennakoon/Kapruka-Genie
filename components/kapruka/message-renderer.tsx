@@ -17,7 +17,6 @@ import {
 import { Shimmer } from "@/components/ai-elements/shimmer";
 import type { KaprukaToolName } from "@/lib/ai/tool-names";
 import {
-  parseCategories,
   parseDeliveryQuote,
   parseOrderResult,
   parseOrderTimeline,
@@ -34,7 +33,6 @@ import { useCartStore } from "@/stores/use-cart-store";
 import { useShoppingStore } from "@/stores/use-shopping-store";
 import type { OrderResult } from "@/lib/types/shopping";
 import { SparklesIcon } from "lucide-react";
-import { CategoryGrid } from "./category-grid";
 import { DeliveryQuoteCard } from "./delivery-quote-card";
 import { OrderSuccess } from "./order-success";
 import { OrderTimelineView } from "./order-timeline";
@@ -46,7 +44,6 @@ type ToolPart = ToolUIPart | DynamicToolUIPart;
 const TOOL_LABELS: Record<string, string> = {
   kapruka_search_products: "Searching products",
   kapruka_get_product: "Loading product",
-  kapruka_list_categories: "Loading categories",
   kapruka_list_delivery_cities: "Finding delivery cities",
   kapruka_check_delivery: "Checking delivery",
   kapruka_create_order: "Placing your order",
@@ -148,11 +145,6 @@ function SearchProductsGrid({ part }: { part: ToolPart }) {
 const toolRenderers: Partial<
   Record<KaprukaToolName, (part: ToolPart) => ReactNode>
 > = {
-  kapruka_list_categories: (part) => {
-    const categories = parseCategories(part.output);
-    if (categories.length === 0) return null;
-    return <CategoryGrid categories={categories} />;
-  },
   kapruka_search_products: (part) => <SearchProductsGrid part={part} />,
   kapruka_get_product: (part) => {
     const product = parseProduct(part.output);

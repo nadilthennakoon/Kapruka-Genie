@@ -11,7 +11,6 @@
 export const KAPRUKA_TOOL_NAMES = [
   "kapruka_search_products",
   "kapruka_get_product",
-  "kapruka_list_categories",
   "kapruka_list_delivery_cities",
   "kapruka_check_delivery",
   "kapruka_create_order",
