@@ -48,7 +48,7 @@ export function OrderTimelineView({ timeline }: { timeline: OrderTimeline }) {
           {humanizeStatus(currentStatus)}
         </p>
       )}
-      <ol className="relative space-y-4 border-l border-border pl-6">
+      <ol className="relative space-y-4 border-border pl-6">
         {steps.map((step, index) => (
           <li className="relative" key={`${step.label}-${index}`}>
             <span
@@ -64,11 +64,11 @@ export function OrderTimelineView({ timeline }: { timeline: OrderTimeline }) {
                 index + 1
               )}
             </span>
-            <p className="font-medium text-sm">
+            <p className="font-medium ml-1 text-sm">
               {humanizeStatus(step.label || step.status)}
             </p>
             {step.date && (
-              <p className="text-muted-foreground text-xs">{step.date}</p>
+              <p className="text-muted-foreground ml-1 text-xs">{step.date}</p>
             )}
           </li>
         ))}
