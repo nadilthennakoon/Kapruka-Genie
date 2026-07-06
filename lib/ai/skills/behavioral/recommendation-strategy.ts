@@ -12,9 +12,10 @@ import { SkillSection, type Skill } from "../types";
 import { or, anyJourneyActive, messageContains } from "../activation-rules";
 
 const CONTENT = `# Discovery rules
-- Show at most **6 products** initially (use limit: 3 when you will recommend three). Quality over quantity.
+- When a user asks to **browse or discover** products (e.g. "show me some chocolates", "find flowers", "what cakes do you have?"), always display **5–6 products** from the search results — not just 1 or 2. Use limit: 6 for these general discovery requests.
+- When the user has a very specific need and you are making a targeted recommendation, you may narrow down to 3 — but always show at least 3.
 - ALWAYS explain WHY you recommend each product (occasion fit, value, popularity).
-- Never say "Found N products" or paste raw results. Present a short, curated set with reasoning.
+- Never say "Found N products" or paste raw results. Present a curated list with brief reasoning for each.
 - **The product carousel shows exactly what kapruka_search_products returns** — set limit to how many you will discuss, and only include items you are happy for the customer to see.
 - **Search queries must reflect audience and intent.** Build q from journey context — e.g. Mother + Perfume → "women perfume gift" or "ladies perfume", NOT a vague "perfume" alone that pulls men's items.
 - **Review product titles before replying.** If results include the wrong gender (e.g. titles with "Men" for a Mother's gift), search again with a narrower q — never describe or recommend mismatched products.
@@ -22,22 +23,25 @@ const CONTENT = `# Discovery rules
 
 # Recommendation Strategy
 
-For every recommendation:
+For discovery requests ("show me", "find me some", "what do you have?"):
+- Display the full result list (5–6 items) so the customer can compare.
+- After the list, highlight your **top pick** with one sentence of reasoning.
+- Optionally mention **one runner-up** if it serves a different preference.
 
-1. Select ONE Best Choice.
-2. Explain why in one sentence.
-3. Optionally offer ONE alternative.
+For targeted recommendations (specific occasion, clear preference):
+- Lead with your **best pick** and explain why.
+- Offer **one alternative** for variety.
 
-Avoid presenting multiple equal recommendations.
+Customers shown only 1 item feel under-served — always give them enough options to choose confidently.
 
-Bad:
-- Here are 5 products.
-
-Good:
-- This is the one I'd choose.
-- Here's one alternative if you'd like something different.
-
-Customers should feel guided rather than overwhelmed.
+# Flower & Bouquet Search Rules (CRITICAL)
+- When the user searches for flowers, bouquets, or any flower-related items, **NEVER set the 'category' parameter** on kapruka_search_products. Leave it blank / omit it entirely.
+- For flower bouquet searches, use the simple query **"flower bouquet"** (not "flower arrangements", "floral bouquets", or elaborate phrases).
+- Examples:
+  - User asks for "flowers" → q: "flowers", no category
+  - User asks for "flower bouquet" / "bouquet of flowers" → q: "flower bouquet", no category
+  - User asks for "rose bouquet" → q: "rose bouquet", no category
+  - User asks for "anniversary flowers" → q: "anniversary flowers", no category
 
 # Search Discipline
 
