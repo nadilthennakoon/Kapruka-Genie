@@ -1,63 +1,29 @@
 "use client";
 
 import { useChat } from "@ai-sdk/react";
-import {
-  DefaultChatTransport,
-  lastAssistantMessageIsCompleteWithToolCalls,
-  type UIMessage,
-} from "ai";
+import { DefaultChatTransport, lastAssistantMessageIsCompleteWithToolCalls, type UIMessage } from "ai";
 import { AlertTriangleIcon, ArrowUpIcon, ChevronDownIcon, SquareIcon } from "lucide-react";
 import Image from "next/image";
 import { nanoid } from "nanoid";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  Conversation,
-  ConversationContent,
-  ConversationScrollButton,
-} from "@/components/ai-elements/conversation";
+import { Conversation, ConversationContent, ConversationScrollButton } from "@/components/ai-elements/conversation";
 import { Loader } from "@/components/ai-elements/loader";
-import {
-  Message
-} from "@/components/ai-elements/message";
+import { Message } from "@/components/ai-elements/message";
 import { Shimmer } from "@/components/ai-elements/shimmer";
-import {
-  PromptInput,
-  type PromptInputMessage,
-  PromptInputProvider,
-  PromptInputSubmit,
-  PromptInputTextarea,
-  usePromptInputController,
-} from "@/components/ai-elements/prompt-input";
+import { PromptInput, type PromptInputMessage, PromptInputProvider, PromptInputSubmit, PromptInputTextarea, usePromptInputController } from "@/components/ai-elements/prompt-input";
 import { SpeechInput } from "@/components/ai-elements/speech-input";
-import {
-  MicSelector,
-  MicSelectorContent,
-  MicSelectorEmpty,
-  MicSelectorInput,
-  MicSelectorItem,
-  MicSelectorLabel,
-  MicSelectorList,
-} from "@/components/ai-elements/mic-selector";
+import { MicSelector, MicSelectorContent, MicSelectorEmpty, MicSelectorInput, MicSelectorItem, MicSelectorLabel, MicSelectorList } from "@/components/ai-elements/mic-selector";
 import { PopoverTrigger } from "@/components/ui/popover";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { heroCopyFromSessionKey } from "@/components/kapruka/hero-copy";
-import {
-  HeroStarterChips,
-  type HeroStarterSelection,
-} from "@/components/kapruka/hero-starter-chips";
+import { HeroStarterChips, type HeroStarterSelection } from "@/components/kapruka/hero-starter-chips";
 import { MessageRenderer } from "@/components/kapruka/message-renderer";
-import {
-  createConversation,
-  saveConversationSnapshot,
-} from "@/lib/conversation/client-api";
+import { createConversation, saveConversationSnapshot } from "@/lib/conversation/client-api";
 import type { ConversationRow } from "@/lib/types/conversation";
 import { buildShoppingStateSnapshot } from "@/lib/conversation/shopping-snapshot";
-import {
-  resolveSessionLanguage,
-  resolveSessionLanguageWithUserText,
-} from "@/lib/i18n/resolve-session-language";
+import { resolveSessionLanguage, resolveSessionLanguageWithUserText } from "@/lib/i18n/resolve-session-language";
 import { t } from "@/lib/i18n/labels";
 import { journeyStartState } from "@/lib/journeys/journey-engine";
 import { logger } from "@/lib/logger";
@@ -108,18 +74,13 @@ function GenieLoadingBubble() {
         <span className="flex size-7 items-center justify-center rounded-full bg-kapruka-purple text-primary-foreground">
           <Loader size={14} />
         </span>
-        <Shimmer className="text-kapruka-purple text-xs">
-          Kapruka Genie is thinking…
-        </Shimmer>
+        <Shimmer className="text-kapruka-purple text-xs">Kapruka Genie is thinking…</Shimmer>
       </div>
     </Message>
   );
 }
 
-function shouldShowLoadingBubble(
-  status: string,
-  messages: UIMessage[]
-): boolean {
+function shouldShowLoadingBubble(status: string, messages: UIMessage[]): boolean {
   if (status === "submitted") {
     return true;
   }
@@ -133,45 +94,24 @@ function shouldShowLoadingBubble(
     return true;
   }
 
-  const hasVisibleText = lastMessage.parts.some(
-    (part) => part.type === "text" && part.text.trim().length > 0
-  );
-  const hasCompletedToolOutput = lastMessage.parts.some(
-    (part) =>
-      part.type.startsWith("tool-") &&
-      "state" in part &&
-      part.state === "output-available"
-  );
+  const hasVisibleText = lastMessage.parts.some((part) => part.type === "text" && part.text.trim().length > 0);
+  const hasCompletedToolOutput = lastMessage.parts.some((part) => part.type.startsWith("tool-") && "state" in part && part.state === "output-available");
 
   return !hasVisibleText && !hasCompletedToolOutput;
 }
 
 function GenieHero({ sessionKey }: { sessionKey: string }) {
-  const copy = useMemo(
-    () => heroCopyFromSessionKey(sessionKey),
-    [sessionKey]
-  );
+  const copy = useMemo(() => heroCopyFromSessionKey(sessionKey), [sessionKey]);
 
   return (
     <div className="flex w-full flex-col items-center gap-8 overflow-hidden px-2 py-6">
       <div className="flex w-full max-w-sm flex-col items-center gap-5">
         <div className="relative flex size-28 items-center justify-center overflow-hidden rounded-3xl border border-border/50 bg-card/60 p-4 shadow-lg backdrop-blur-sm sm:size-32">
-          <Image
-            alt="Kapruka Genie"
-            className="object-contain"
-            fill
-            sizes="128px"
-            src="/hero-image.png"
-            unoptimized
-          />
+          <Image alt="Kapruka Genie" className="object-contain" fill sizes="128px" src="/hero-image.png" unoptimized />
         </div>
         <div className="space-y-2 text-center">
-          <h2 className="font-semibold text-2xl text-foreground tracking-tight sm:text-3xl">
-            {copy.title}
-          </h2>
-          <p className="mx-auto max-w-md text-muted-foreground text-sm leading-relaxed">
-            {copy.subtitle}
-          </p>
+          <h2 className="font-semibold text-2xl text-foreground tracking-tight sm:text-3xl">{copy.title}</h2>
+          <p className="mx-auto max-w-md text-muted-foreground text-sm leading-relaxed">{copy.subtitle}</p>
         </div>
       </div>
     </div>
@@ -181,9 +121,7 @@ function GenieHero({ sessionKey }: { sessionKey: string }) {
 function VoiceInputBridge({ disabled }: { disabled?: boolean }) {
   const { textInput } = usePromptInputController();
   const [micSelectorOpen, setMicSelectorOpen] = useState(false);
-  const [selectedDeviceId, setSelectedDeviceId] = useState<string | undefined>(
-    undefined
-  );
+  const [selectedDeviceId, setSelectedDeviceId] = useState<string | undefined>(undefined);
 
   // Keep a ref to always access the latest textInput (avoids stale closure
   // when the async transcription resolves after a re-render).
@@ -218,12 +156,7 @@ function VoiceInputBridge({ disabled }: { disabled?: boolean }) {
   }, []);
 
   return (
-    <MicSelector
-      onOpenChange={setMicSelectorOpen}
-      onValueChange={setSelectedDeviceId}
-      open={micSelectorOpen}
-      value={selectedDeviceId}
-    >
+    <MicSelector onOpenChange={setMicSelectorOpen} onValueChange={setSelectedDeviceId} open={micSelectorOpen} value={selectedDeviceId}>
       {/* group wrapper — chevron fades in on hover of the whole zone */}
       <div className="group inline-flex items-center gap-0">
         {/* Chevron trigger — hidden until hover, then fades in */}
@@ -236,7 +169,7 @@ function VoiceInputBridge({ disabled }: { disabled?: boolean }) {
               "hover:bg-muted hover:text-muted-foreground",
               "opacity-0 group-hover:opacity-100",
               micSelectorOpen && "opacity-100 text-muted-foreground",
-              disabled && "pointer-events-none opacity-0"
+              disabled && "pointer-events-none opacity-0",
             )}
             disabled={disabled}
             type="button"
@@ -271,11 +204,7 @@ function VoiceInputBridge({ disabled }: { disabled?: boolean }) {
               <MicSelectorEmpty />
             ) : (
               devices.map((device) => (
-                <MicSelectorItem
-                  className="text-xs"
-                  key={device.deviceId}
-                  value={device.deviceId}
-                >
+                <MicSelectorItem className="text-xs" key={device.deviceId} value={device.deviceId}>
                   <MicSelectorLabel device={device} />
                 </MicSelectorItem>
               ))
@@ -287,18 +216,8 @@ function VoiceInputBridge({ disabled }: { disabled?: boolean }) {
   );
 }
 
-export function GenieChat({
-  mountKey,
-  conversationId,
-  initialMessages,
-  isSignedIn = false,
-  onMessagesChange,
-  onConversationCreated,
-  onConversationSaved,
-}: GenieChatProps) {
-  const [chatSessionId] = useState(
-    () => conversationId ?? `local-${nanoid()}`
-  );
+export function GenieChat({ mountKey, conversationId, initialMessages, isSignedIn = false, onMessagesChange, onConversationCreated, onConversationSaved }: GenieChatProps) {
+  const [chatSessionId] = useState(() => conversationId ?? `local-${nanoid()}`);
   const [mountMessages] = useState<UIMessage[] | undefined>(() => {
     if (conversationId && initialMessages && initialMessages.length > 0) {
       return initialMessages;
@@ -339,18 +258,10 @@ export function GenieChat({
             },
           };
         },
-      })
+      }),
   );
 
-  const {
-    messages,
-    sendMessage,
-    status,
-    error,
-    regenerate,
-    addToolResult,
-    stop,
-  } = useChat({
+  const { messages, sendMessage, status, error, regenerate, addToolResult, stop } = useChat({
     id: chatSessionId,
     messages: mountMessages,
     transport,
@@ -360,9 +271,7 @@ export function GenieChat({
       }
       const input = toolCall.input as AddToCartInput;
       const cart = useCartStore.getState();
-      const alreadyInCart = cart.items.some(
-        (item) => item.productId === input.product_id
-      );
+      const alreadyInCart = cart.items.some((item) => item.productId === input.product_id);
       if (!alreadyInCart) {
         const product: Product = {
           id: input.product_id,
@@ -394,7 +303,7 @@ export function GenieChat({
   const promptInputRef = useRef<HTMLDivElement>(null);
   const inputExpanded = useTextareaMultiline(promptInputRef);
   const [dismissedError, setDismissedError] = useState<string | null>(null);
-  const errorKey = error ? (error.message || "error") : null;
+  const errorKey = error ? error.message || "error" : null;
   const showError = errorKey !== null && errorKey !== dismissedError;
 
   useEffect(() => {
@@ -410,10 +319,7 @@ export function GenieChat({
       return;
     }
 
-    if (
-      messages.length === lastSavedCountRef.current &&
-      lastSavedCountRef.current > 0
-    ) {
+    if (messages.length === lastSavedCountRef.current && lastSavedCountRef.current > 0) {
       return;
     }
 
@@ -470,14 +376,7 @@ export function GenieChat({
         clearTimeout(saveTimerRef.current);
       }
     };
-  }, [
-    chatSessionId,
-    isSignedIn,
-    messages,
-    onConversationCreated,
-    onConversationSaved,
-    status,
-  ]);
+  }, [chatSessionId, isSignedIn, messages, onConversationCreated, onConversationSaved, status]);
 
   const send = useCallback(
     (text: string) => {
@@ -485,34 +384,28 @@ export function GenieChat({
       if (!trimmed) {
         return;
       }
-      const nextLanguage = resolveSessionLanguageWithUserText(
-        messages,
-        trimmed,
-        useShoppingStore.getState().language
-      );
+      const nextLanguage = resolveSessionLanguageWithUserText(messages, trimmed, useShoppingStore.getState().language);
       useShoppingStore.getState().setLanguage(nextLanguage);
       sendMessage({ text: trimmed });
     },
-    [messages, sendMessage]
+    [messages, sendMessage],
   );
 
   const handleHeroStarterSelect = useCallback(
     (selection: HeroStarterSelection) => {
       if (selection.startJourney) {
-        useShoppingStore
-          .getState()
-          .setJourney(journeyStartState(selection.startJourney));
+        useShoppingStore.getState().setJourney(journeyStartState(selection.startJourney));
       }
       send(selection.message);
     },
-    [send]
+    [send],
   );
 
   const handleSubmit = useCallback(
     (message: PromptInputMessage) => {
       send(message.text ?? "");
     },
-    [send]
+    [send],
   );
 
   const isEmpty = messages.length === 0;
@@ -521,12 +414,7 @@ export function GenieChat({
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
       <Conversation className="min-w-0 overflow-x-hidden">
-        <ConversationContent
-          className={cn(
-            "mx-auto w-full min-w-0 max-w-3xl overflow-x-hidden",
-            isEmpty && "flex flex-1 flex-col items-center justify-center gap-6"
-          )}
-        >
+        <ConversationContent className={cn("mx-auto w-full min-w-0 max-w-3xl overflow-x-hidden", isEmpty && "flex flex-1 flex-col items-center justify-center gap-6")}>
           {isEmpty ? (
             <>
               <GenieHero sessionKey={mountKey} />
@@ -535,12 +423,7 @@ export function GenieChat({
           ) : (
             <>
               {messages.map((message) => (
-                <MessageRenderer
-                  isLastMessage={message.id === lastMessageId}
-                  key={message.id}
-                  message={message}
-                  status={status}
-                />
+                <MessageRenderer isLastMessage={message.id === lastMessageId} key={message.id} message={message} status={status} />
               ))}
               {showLoadingBubble && <GenieLoadingBubble />}
             </>
@@ -567,12 +450,7 @@ export function GenieChat({
               >
                 {t(language, "tryAgain")}
               </Button>
-              <Button
-                onClick={() => setDismissedError(errorKey)}
-                size="sm"
-                type="button"
-                variant="ghost"
-              >
+              <Button onClick={() => setDismissedError(errorKey)} size="sm" type="button" variant="ghost">
                 {t(language, "dismiss")}
               </Button>
             </div>
@@ -580,48 +458,19 @@ export function GenieChat({
         </div>
       )}
 
-      <div
-        className="mx-auto w-full min-w-0 max-w-3xl px-4 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))]"
-        ref={promptInputRef}
-      >
+      <div className="mx-auto w-full min-w-0 max-w-3xl px-4 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]" ref={promptInputRef}>
         <PromptInputProvider>
-          <PromptInput
-            className={cn(
-              "kapruka-input-pill",
-              inputExpanded && "kapruka-input-expanded"
-            )}
-            onSubmit={handleSubmit}
-          >
-            <PromptInputTextarea
-              className="min-w-0 text-sm"
-              placeholder="Ask Kapruka Genie"
-              rows={1}
-            />
-            <div
-              className={cn(
-                "kapruka-input-actions flex shrink-0 items-center gap-0.5 pr-1",
-                inputExpanded && "items-end pb-0.5"
-              )}
-            >
-              <VoiceInputBridge
-                disabled={status === "submitted" || status === "streaming"}
-              />
-              <PromptInputSubmit
-                className="kapruka-btn-send size-9"
-                onStop={stop}
-                status={status}
-              >
-                {status === "submitted" ? (
-                  <Spinner className="size-4" />
-                ) : status === "streaming" ? (
-                  <SquareIcon className="size-3.5" />
-                ) : (
-                  <ArrowUpIcon className="size-4" />
-                )}
+          <PromptInput className={cn("kapruka-input-pill", inputExpanded && "kapruka-input-expanded")} onSubmit={handleSubmit}>
+            <PromptInputTextarea className="min-w-0 text-sm" placeholder="Ask Kapruka Genie" rows={1} />
+            <div className={cn("kapruka-input-actions flex shrink-0 items-center gap-0.5 pr-1", inputExpanded && "items-end pb-0.5")}>
+              <VoiceInputBridge disabled={status === "submitted" || status === "streaming"} />
+              <PromptInputSubmit className="kapruka-btn-send size-9" onStop={stop} status={status}>
+                {status === "submitted" ? <Spinner className="size-4" /> : status === "streaming" ? <SquareIcon className="size-3.5" /> : <ArrowUpIcon className="size-4" />}
               </PromptInputSubmit>
             </div>
           </PromptInput>
         </PromptInputProvider>
+        <div className="mt-1.5 text-center text-[10px] sm:text-xs text-muted-foreground/50 select-none">© Kapruka Genie • Built for Kapruka Agent Challenge 2026</div>
       </div>
     </div>
   );
