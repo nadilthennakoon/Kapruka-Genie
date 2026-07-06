@@ -13,7 +13,7 @@ import {
 } from "@/lib/ai/cached-mcp-tools";
 import { getGenieModel } from "@/lib/ai/model";
 import { loadKaprukaTools } from "@/lib/ai/mcp-client";
-import { buildSystemPrompt } from "@/lib/ai/system-prompt";
+import { buildSystemPrompt, getActiveSkillIds } from "@/lib/ai/system-prompt";
 import {
   CONV_CACHE_TTL_SECONDS,
   convCacheKey,
@@ -195,12 +195,25 @@ export async function POST(req: Request) {
       }
     };
 
+    const activeSkillIds = getActiveSkillIds({
+      shoppingState,
+      latestUserMessage: latestUserText,
+      messageCount: messages.length,
+    });
+    logger.info(SCOPE, "Skills activated", {
+      sessionId,
+      skillCount: activeSkillIds.length,
+      activeSkills: activeSkillIds,
+    });
+
     const result = streamText({
       model: getGenieModel(),
       system: buildSystemPrompt(shoppingState, {
         savedProfile,
         convProductCache: cacheState.l1,
         userProductCache: cacheState.l2,
+        latestUserMessage: latestUserText,
+        messageCount: messages.length,
       }),
       messages: await convertToModelMessages(messages),
       tools,
