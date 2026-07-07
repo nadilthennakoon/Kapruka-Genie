@@ -37,6 +37,8 @@ interface MicSelectorContextType {
   onOpenChange?: (open: boolean) => void;
   width: number;
   setWidth?: (width: number) => void;
+  language: string;
+  onLanguageChange?: (language: string) => void;
 }
 
 const MicSelectorContext = createContext<MicSelectorContextType>({
@@ -47,6 +49,8 @@ const MicSelectorContext = createContext<MicSelectorContextType>({
   setWidth: undefined,
   value: undefined,
   width: 200,
+  language: "en-US",
+  onLanguageChange: undefined,
 });
 
 export const useAudioDevices = () => {
@@ -154,6 +158,8 @@ export type MicSelectorProps = ComponentProps<typeof Popover> & {
   onValueChange?: (value: string | undefined) => void;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  language?: string;
+  onLanguageChange?: (language: string) => void;
 };
 
 export const MicSelector = ({
@@ -163,6 +169,8 @@ export const MicSelector = ({
   defaultOpen = false,
   open: controlledOpen,
   onOpenChange: controlledOnOpenChange,
+  language: controlledLanguage,
+  onLanguageChange: controlledOnLanguageChange,
   ...props
 }: MicSelectorProps) => {
   const [value, onValueChange] = useControllableState<string | undefined>({
@@ -174,6 +182,11 @@ export const MicSelector = ({
     defaultProp: defaultOpen,
     onChange: controlledOnOpenChange,
     prop: controlledOpen,
+  });
+  const [language, onLanguageChange] = useControllableState({
+    defaultProp: "en-US",
+    onChange: controlledOnLanguageChange,
+    prop: controlledLanguage,
   });
   const [width, setWidth] = useState(200);
   const { devices, loading, hasPermission, loadDevices } = useAudioDevices();
@@ -193,8 +206,10 @@ export const MicSelector = ({
       setWidth,
       value,
       width,
+      language,
+      onLanguageChange,
     }),
-    [devices, onOpenChange, onValueChange, open, setWidth, value, width]
+    [devices, onOpenChange, onValueChange, open, setWidth, value, width, language, onLanguageChange]
   );
 
   return (
@@ -371,5 +386,59 @@ export const MicSelectorValue = ({
       device={currentDevice}
       {...props}
     />
+  );
+};
+
+export type MicSelectorLanguageProps = ComponentProps<"div"> & {
+  languages?: Array<{ code: string; label: string; flag?: string }>;
+};
+
+export const MicSelectorLanguage = ({
+  className,
+  languages = [
+    { code: "en-US", label: "English", flag: "🇺🇸" },
+    { code: "si-LK", label: "Sinhala", flag: "🇱🇰" },
+    { code: "ta-IN", label: "Tamil", flag: "🇮🇳" },
+  ],
+  ...props
+}: MicSelectorLanguageProps) => {
+  const { language, onLanguageChange } = useContext(MicSelectorContext);
+
+  return (
+    <div
+      className={cn("border-t border-border p-1", className)}
+      {...props}
+    >
+      <div className="px-2 py-1.5 text-xs text-muted-foreground">
+        Language
+      </div>
+      {languages.map((lang) => (
+        <button
+          key={lang.code}
+          type="button"
+          onClick={() => onLanguageChange?.(lang.code)}
+          className={cn(
+            "relative flex w-full cursor-default items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-hidden select-none transition-colors",
+            "hover:bg-muted hover:text-foreground"
+          )}
+        >
+          {lang.flag && <span className="text-base">{lang.flag}</span>}
+          <span className="flex-1 text-left">{lang.label}</span>
+          {language === lang.code && (
+            <span className="pointer-events-none ml-auto flex size-4 items-center justify-center">
+              <svg
+                className="size-4 shrink-0 pointer-events-none"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={2}
+                viewBox="0 0 24 24"
+              >
+                <polyline points="20 6 9 17 4 12" />
+              </svg>
+            </span>
+          )}
+        </button>
+      ))}
+    </div>
   );
 };
