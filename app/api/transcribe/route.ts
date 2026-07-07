@@ -61,6 +61,18 @@ export async function POST(req: Request) {
     );
   }
 
+  // Get the language code from the form data, default to "en-US"
+  const languageCode = (formData.get("language") as string) || "en-US";
+
+  // Validate language code format
+  const validLanguageCodes = ["en-US", "si-LK", "ta-IN"];
+  if (!validLanguageCodes.includes(languageCode)) {
+    return Response.json(
+      { error: "Invalid language code." },
+      { status: 400 }
+    );
+  }
+
   try {
     const auth = getGoogleAuth();
     const client = await auth.getClient();
@@ -81,6 +93,11 @@ export async function POST(req: Request) {
     const arrayBuffer = await audioFile.arrayBuffer();
     const base64Audio = Buffer.from(arrayBuffer).toString("base64");
 
+    // Build alternative language codes based on the selected language
+    const alternativeLanguageCodes = validLanguageCodes.filter(
+      (code) => code !== languageCode
+    );
+
     const speechResponse = await fetch(
       "https://speech.googleapis.com/v1/speech:recognize",
       {
@@ -93,8 +110,8 @@ export async function POST(req: Request) {
           config: {
             encoding: "WEBM_OPUS",
             sampleRateHertz: 48000,
-            languageCode: "en-US",
-            alternativeLanguageCodes: ["si-LK", "ta-IN"],
+            languageCode: languageCode,
+            alternativeLanguageCodes: alternativeLanguageCodes,
             enableAutomaticPunctuation: true,
           },
           audio: {

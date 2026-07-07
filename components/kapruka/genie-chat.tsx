@@ -12,7 +12,7 @@ import { Message } from "@/components/ai-elements/message";
 import { Shimmer } from "@/components/ai-elements/shimmer";
 import { PromptInput, type PromptInputMessage, PromptInputProvider, PromptInputSubmit, PromptInputTextarea, usePromptInputController } from "@/components/ai-elements/prompt-input";
 import { SpeechInput } from "@/components/ai-elements/speech-input";
-import { MicSelector, MicSelectorContent, MicSelectorEmpty, MicSelectorInput, MicSelectorItem, MicSelectorLabel, MicSelectorList } from "@/components/ai-elements/mic-selector";
+import { MicSelector, MicSelectorContent, MicSelectorEmpty, MicSelectorInput, MicSelectorItem, MicSelectorLabel, MicSelectorList, MicSelectorLanguage } from "@/components/ai-elements/mic-selector";
 import { PopoverTrigger } from "@/components/ui/popover";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -122,6 +122,7 @@ function VoiceInputBridge({ disabled }: { disabled?: boolean }) {
   const { textInput } = usePromptInputController();
   const [micSelectorOpen, setMicSelectorOpen] = useState(false);
   const [selectedDeviceId, setSelectedDeviceId] = useState<string | undefined>(undefined);
+  const [selectedLanguage, setSelectedLanguage] = useState<string>("en-US");
 
   // Keep a ref to always access the latest textInput (avoids stale closure
   // when the async transcription resolves after a re-render).
@@ -137,6 +138,7 @@ function VoiceInputBridge({ disabled }: { disabled?: boolean }) {
     try {
       const formData = new FormData();
       formData.append("audio", audioBlob, "recording.webm");
+      formData.append("language", selectedLanguage);
       const response = await fetch("/api/transcribe", {
         method: "POST",
         body: formData,
@@ -153,10 +155,17 @@ function VoiceInputBridge({ disabled }: { disabled?: boolean }) {
       logger.error("voice-input", "Transcription fetch error", { error: err });
       return "";
     }
-  }, []);
+  }, [selectedLanguage]);
 
   return (
-    <MicSelector onOpenChange={setMicSelectorOpen} onValueChange={setSelectedDeviceId} open={micSelectorOpen} value={selectedDeviceId}>
+    <MicSelector 
+      onOpenChange={setMicSelectorOpen} 
+      onValueChange={setSelectedDeviceId} 
+      open={micSelectorOpen} 
+      value={selectedDeviceId}
+      language={selectedLanguage}
+      onLanguageChange={setSelectedLanguage}
+    >
       {/* group wrapper — chevron fades in on hover of the whole zone */}
       <div className="group inline-flex items-center gap-0">
         {/* Chevron trigger — hidden until hover, then fades in */}
@@ -211,6 +220,7 @@ function VoiceInputBridge({ disabled }: { disabled?: boolean }) {
             )
           }
         </MicSelectorList>
+        <MicSelectorLanguage />
       </MicSelectorContent>
     </MicSelector>
   );
