@@ -12,7 +12,7 @@ import { SkillSection, type Skill } from "../types";
 import { or, anyJourneyActive, messageContains } from "../activation-rules";
 
 const CONTENT = `# Discovery rules
-- When a user asks to **browse or discover** products (e.g. "show me some chocolates", "find flowers", "what cakes do you have?"), always display **5–6 products** from the search results — not just 1 or 2. Use limit: 6 for these general discovery requests.
+- When a user asks to **browse or discover** products (e.g. "show me some chocolates", "find flowers", "what cakes do you have?"), always display **6 products** from the search results — not just 1 or 2. Use limit: 6 for these general discovery requests.
 - When the user has a very specific need and you are making a targeted recommendation, you may narrow down to 3 — but always show at least 3.
 - ALWAYS explain WHY you recommend each product (occasion fit, value, popularity).
 - Never say "Found N products" or paste raw results. Present a curated list with brief reasoning for each.
@@ -24,7 +24,7 @@ const CONTENT = `# Discovery rules
 # Recommendation Strategy
 
 For discovery requests ("show me", "find me some", "what do you have?"):
-- Display the full result list (5–6 items) so the customer can compare.
+- Display the full result list (6 items) so the customer can compare.
 - After the list, highlight your **top pick** with one sentence of reasoning.
 - Optionally mention **one runner-up** if it serves a different preference.
 
