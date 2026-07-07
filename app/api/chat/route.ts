@@ -1,9 +1,8 @@
 import { auth } from "@clerk/nextjs/server";
 import {
   convertToModelMessages,
-  stepCountIs,
-  streamText,
   tool,
+  type Tool,
   type UIMessage,
 } from "ai";
 import { z } from "zod";
@@ -11,9 +10,7 @@ import {
   wrapKaprukaToolsWithCache,
   type ProductCacheState,
 } from "@/lib/ai/cached-mcp-tools";
-import { getGenieModel } from "@/lib/ai/model";
 import { loadKaprukaTools } from "@/lib/ai/mcp-client";
-import { buildSystemPrompt, getActiveSkillIds } from "@/lib/ai/system-prompt";
 import {
   CONV_CACHE_TTL_SECONDS,
   convCacheKey,
@@ -32,21 +29,26 @@ import { getSessionStore } from "@/lib/session";
 import { logger, newErrorId } from "@/lib/logger";
 import type { ShoppingState } from "@/lib/types/shopping";
 
+// Subagent imports
+import { classifyIntent } from "@/lib/ai/agents/supervisor";
+import { runProductDiscovery } from "@/lib/ai/agents/product-discovery";
+import { runDeliveryCheck } from "@/lib/ai/agents/delivery-check";
+import { runCheckout } from "@/lib/ai/agents/checkout";
+import { runOrderTracking } from "@/lib/ai/agents/order-tracking";
+import type { AgentName, SubAgentContext } from "@/lib/ai/agents/types";
+
 const SCOPE = "api/chat";
 
 /**
- * TODO — Architecture: Kapruka Genie chat endpoint.
- *
- * Docs: https://sdk.vercel.ai/docs/ai-sdk-core (streamText, tools, multi-step)
- *       https://ai-sdk.dev/docs/ai-sdk-core/mcp-tools (MCP tools over HTTP)
+ * Kapruka Genie — Supervisor chat endpoint (subagent architecture).
  *
  * Pipeline:
  *   client (useChat) --> POST { messages, shoppingState, sessionId }
- *     --> open Kapruka MCP client + load 7 typed tools
- *     --> streamText(Vertex Gemini, system prompt w/ shoppingState, tools)
- *     --> stopWhen: stepCountIs(8) enables search -> get_product -> check_delivery chains
- *     --> onFinish: close MCP client + persist session state to Vercel KV
- *     --> toUIMessageStreamResponse() streams parts back to the client renderer
+ *     --> cross-cutting: auth, moderation, cache, profile, MCP
+ *     --> classifyIntent() — LLM routing to one of 4 subagents
+ *     --> subagent.run(ctx) — streams response with its tool subset
+ *     --> toUIMessageStreamResponse() streams parts back to the client
+ *     --> onFinish: close MCP + persist caches + session to KV
  *
  * Runs on the Node.js runtime because the Vertex provider depends on
  * `google-auth-library`, which is not Edge-compatible.
@@ -123,6 +125,96 @@ async function persistProductCaches(cacheState: ProductCacheState): Promise<void
   await Promise.all(tasks);
 }
 
+/**
+ * Build the tool subset for a given agent from the full cached MCP tool set.
+ *
+ * Tool assignment rationale:
+ * - product_discovery: search + detail + add_to_cart (users add to cart while browsing;
+ *   core-tools skill describes add_to_cart so it must be registered here too)
+ * - delivery_check: check_delivery + list_cities
+ * - checkout: add_to_cart + check_delivery + list_cities + create_order
+ *   (flow-checkout requires delivery validation BEFORE create_order; all four needed)
+ * - order_tracking: track_order only
+ */
+function buildToolSubset(
+  agentName: AgentName,
+  cachedMcpTools: Record<string, Tool>
+): Record<string, Tool> {
+  switch (agentName) {
+    case "product_discovery": {
+      const subset: Record<string, Tool> = {};
+      if (cachedMcpTools.kapruka_search_products) {
+        subset.kapruka_search_products = cachedMcpTools.kapruka_search_products;
+      }
+      if (cachedMcpTools.kapruka_get_product) {
+        subset.kapruka_get_product = cachedMcpTools.kapruka_get_product;
+      }
+      // add_to_cart is needed here: core-tools describes it to the model and
+      // users naturally add products to cart during discovery.
+      subset.add_to_cart = addToCartTool;
+      return subset;
+    }
+
+    case "delivery_check": {
+      const subset: Record<string, Tool> = {};
+      if (cachedMcpTools.kapruka_check_delivery) {
+        subset.kapruka_check_delivery = cachedMcpTools.kapruka_check_delivery;
+      }
+      if (cachedMcpTools.kapruka_list_delivery_cities) {
+        subset.kapruka_list_delivery_cities = cachedMcpTools.kapruka_list_delivery_cities;
+      }
+      return subset;
+    }
+
+    case "checkout": {
+      const subset: Record<string, Tool> = {};
+      // add_to_cart: confirm cart items before ordering.
+      subset.add_to_cart = addToCartTool;
+      // check_delivery + list_cities: flow-checkout requires delivery validation
+      // before calling create_order — must be registered or the model errors.
+      if (cachedMcpTools.kapruka_check_delivery) {
+        subset.kapruka_check_delivery = cachedMcpTools.kapruka_check_delivery;
+      }
+      if (cachedMcpTools.kapruka_list_delivery_cities) {
+        subset.kapruka_list_delivery_cities = cachedMcpTools.kapruka_list_delivery_cities;
+      }
+      if (cachedMcpTools.kapruka_create_order) {
+        subset.kapruka_create_order = cachedMcpTools.kapruka_create_order;
+      }
+      return subset;
+    }
+
+    case "order_tracking": {
+      const subset: Record<string, Tool> = {};
+      if (cachedMcpTools.kapruka_track_order) {
+        subset.kapruka_track_order = cachedMcpTools.kapruka_track_order;
+      }
+      return subset;
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Agent dispatcher
+// ---------------------------------------------------------------------------
+
+function dispatchToAgent(agentName: AgentName, ctx: SubAgentContext) {
+  switch (agentName) {
+    case "product_discovery":
+      return runProductDiscovery(ctx);
+    case "delivery_check":
+      return runDeliveryCheck(ctx);
+    case "checkout":
+      return runCheckout(ctx);
+    case "order_tracking":
+      return runOrderTracking(ctx);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// POST handler — the supervisor
+// ---------------------------------------------------------------------------
+
 export async function POST(req: Request) {
   const errorId = newErrorId();
   let messages: UIMessage[];
@@ -142,6 +234,10 @@ export async function POST(req: Request) {
   }
 
   try {
+    // -----------------------------------------------------------------------
+    // Cross-cutting: language, moderation, auth, profile, cache
+    // -----------------------------------------------------------------------
+
     const resolvedLanguage = resolveSessionLanguage(
       messages,
       shoppingState?.language
@@ -178,9 +274,12 @@ export async function POST(req: Request) {
       l2Dirty: false,
     };
 
+    // -----------------------------------------------------------------------
+    // MCP client — shared across all subagents for this request
+    // -----------------------------------------------------------------------
+
     const { mcpClient, tools: mcpTools } = await loadKaprukaTools();
     const cachedMcpTools = wrapKaprukaToolsWithCache(mcpTools, cacheState);
-    const tools = { ...cachedMcpTools, add_to_cart: addToCartTool };
 
     let closed = false;
     const closeClient = async () => {
@@ -195,70 +294,94 @@ export async function POST(req: Request) {
       }
     };
 
-    const activeSkillIds = getActiveSkillIds({
-      shoppingState,
-      latestUserMessage: latestUserText,
-      messageCount: messages.length,
-    });
-    logger.info(SCOPE, "Skills activated", {
+    // -----------------------------------------------------------------------
+    // Supervisor: classify intent → pick subagent
+    // -----------------------------------------------------------------------
+
+    const agentName = await classifyIntent(latestUserText, shoppingState, {
       sessionId,
-      skillCount: activeSkillIds.length,
-      activeSkills: activeSkillIds,
+      conversationId,
     });
 
-    const result = streamText({
-      model: getGenieModel(),
-      system: buildSystemPrompt(shoppingState, {
-        savedProfile,
-        convProductCache: cacheState.l1,
-        userProductCache: cacheState.l2,
-        latestUserMessage: latestUserText,
-        messageCount: messages.length,
-      }),
-      messages: await convertToModelMessages(messages),
-      tools,
-      stopWhen: stepCountIs(8),
-      onFinish: async ({ finishReason }) => {
-        await closeClient();
-        logger.info(SCOPE, "Chat stream finished", {
-          finishReason,
+    logger.info(SCOPE, "Routing to agent", {
+      agentName,
+      sessionId,
+      conversationId,
+    });
+
+    // -----------------------------------------------------------------------
+    // Build tool subset for the chosen agent
+    // -----------------------------------------------------------------------
+
+    const agentTools = buildToolSubset(agentName, cachedMcpTools);
+
+    // -----------------------------------------------------------------------
+    // Build SubAgentContext and dispatch
+    // -----------------------------------------------------------------------
+
+    const modelMessages = await convertToModelMessages(messages);
+
+    const ctx: SubAgentContext = {
+      messages: modelMessages,
+      shoppingState,
+      savedProfile,
+      convProductCache: cacheState.l1,
+      userProductCache: cacheState.l2,
+      tools: agentTools,
+      latestUserMessage: latestUserText,
+      messageCount: messages.length,
+      sessionId,
+      conversationId,
+    };
+
+    const result = dispatchToAgent(agentName, ctx);
+
+    // -----------------------------------------------------------------------
+    // Attach lifecycle hooks at the supervisor level
+    // -----------------------------------------------------------------------
+
+    // Fire-and-forget lifecycle: close MCP, persist caches + session.
+    // Wrapped in Promise.resolve because finishReason is PromiseLike.
+    void Promise.resolve(result.finishReason).then(async (finishReason) => {
+      await closeClient();
+      logger.info(SCOPE, "Chat stream finished", {
+        finishReason,
+        agentName,
+        sessionId,
+        conversationId,
+        toolCount: Object.keys(agentTools).length,
+      });
+      try {
+        await persistProductCaches(cacheState);
+      } catch (error) {
+        logger.error(SCOPE, "Failed to persist product search cache", {
           sessionId,
           conversationId,
-          toolCount: Object.keys(tools).length,
+          error,
         });
+      }
+      if (sessionId && shoppingState) {
         try {
-          await persistProductCaches(cacheState);
+          await getSessionStore().save(sessionId, shoppingState);
         } catch (error) {
-          logger.error(SCOPE, "Failed to persist product search cache", {
+          logger.error(SCOPE, "Failed to persist session state", {
             sessionId,
-            conversationId,
             error,
           });
         }
-        if (sessionId && shoppingState) {
-          try {
-            await getSessionStore().save(sessionId, shoppingState);
-          } catch (error) {
-            logger.error(SCOPE, "Failed to persist session state", {
-              sessionId,
-              error,
-            });
-          }
-        }
-      },
-      onError: async ({ error }) => {
-        // Ensure the MCP transport is released even if streaming errors.
-        logger.error(SCOPE, "Chat stream error", { errorId, sessionId, error });
-        await closeClient();
-        try {
-          await persistProductCaches(cacheState);
-        } catch (persistError) {
-          logger.error(SCOPE, "Failed to persist product search cache on error", {
-            sessionId,
-            error: persistError,
-          });
-        }
-      },
+      }
+    }).catch(async (error: unknown) => {
+      // Ensure the MCP transport is released even if streaming errors.
+      logger.error(SCOPE, "Chat stream error", { errorId, sessionId, error });
+      await closeClient();
+      try {
+        await persistProductCaches(cacheState);
+      } catch (persistError) {
+        logger.error(SCOPE, "Failed to persist product search cache on error", {
+          sessionId,
+          error: persistError,
+        });
+      }
     });
 
     return result.toUIMessageStreamResponse();
@@ -274,3 +397,4 @@ export async function POST(req: Request) {
     );
   }
 }
+

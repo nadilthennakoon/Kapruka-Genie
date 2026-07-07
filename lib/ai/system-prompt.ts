@@ -10,6 +10,7 @@ import type { UserDeliveryProfile } from "@/lib/types/user-profile";
 import {
   activateSkills,
   composeSkillPrompt,
+  selectSkillsById,
 } from "./skills";
 import type { ActivationContext } from "./skills/types";
 
@@ -161,6 +162,59 @@ export function buildSystemPrompt(
   const skillPrompt = composeSkillPrompt(activeSkills, activationCtx);
 
   // Build dynamic blocks (unchanged from original)
+  const profileBlock = describeSavedProfile(options?.savedProfile);
+  const cacheBlock = describeCachedProducts(
+    options?.convProductCache,
+    options?.userProductCache,
+    now
+  );
+
+  const dynamicBlocks = [
+    `# Today's date
+${describeContextDate(today)}`,
+    `# Current shopping state
+${describeShoppingState(state)}`,
+    profileBlock,
+    cacheBlock,
+  ].filter(Boolean);
+
+  return `${skillPrompt}
+
+${dynamicBlocks.join("\n\n")}`;
+}
+
+// ---------------------------------------------------------------------------
+// Agent-scoped prompt builder (subagent architecture)
+// ---------------------------------------------------------------------------
+
+/**
+ * Build a system prompt for a specific subagent, including only the skills
+ * whose IDs are listed in `skillIds`.
+ *
+ * Unlike `buildSystemPrompt` which runs the full activation engine, this
+ * function picks skills by explicit ID — each subagent knows exactly which
+ * skills it needs. Dynamic blocks (date, state, profile, cache) are still
+ * appended.
+ */
+export function buildAgentSystemPrompt(
+  skillIds: string[],
+  state?: Partial<ShoppingState>,
+  options?: SystemPromptOptions
+): string {
+  const now = options?.now ?? new Date();
+  const today: ContextDate = getContextDate(now);
+
+  const activationCtx: ActivationContext = {
+    shoppingState: state,
+    latestUserMessage: options?.latestUserMessage,
+    messageCount: options?.messageCount,
+  };
+
+  // Select only the requested skills by ID
+  const selectedSkills = selectSkillsById(skillIds, activationCtx);
+  const skillPrompt = composeSkillPrompt(selectedSkills, activationCtx);
+
+  // Build dynamic blocks (same as buildSystemPrompt)
   const profileBlock = describeSavedProfile(options?.savedProfile);
   const cacheBlock = describeCachedProducts(
     options?.convProductCache,
