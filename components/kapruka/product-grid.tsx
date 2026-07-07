@@ -7,6 +7,10 @@ type ProductGridProps = {
   products: Product[];
 };
 
+/**
+ * Displays products in a unified grid without category separation.
+ * Products flow naturally across the grid regardless of their category or source.
+ */
 export function ProductGrid({ products }: ProductGridProps) {
   if (products.length === 0) {
     return null;

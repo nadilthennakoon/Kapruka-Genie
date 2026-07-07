@@ -31,7 +31,7 @@ import {
 import { cn } from "@/lib/utils";
 import { useCartStore } from "@/stores/use-cart-store";
 import { useShoppingStore } from "@/stores/use-shopping-store";
-import type { OrderResult } from "@/lib/types/shopping";
+import type { OrderResult, Product } from "@/lib/types/shopping";
 import { SparklesIcon } from "lucide-react";
 import { DeliveryQuoteCard } from "./delivery-quote-card";
 import { OrderSuccess } from "./order-success";
@@ -225,6 +225,49 @@ export function MessageRenderer({
     isLastMessage && isAssistant && status === "streaming";
   const lastTextPartIndex = getLastTextPartIndex(message.parts);
 
+  // Collect all products from multiple tool calls into a unified list
+  const allProducts: Array<{ products: Product[]; toolCallId: string }> = [];
+  const productToolIndices = new Set<number>();
+
+  message.parts.forEach((part, index) => {
+    if (!isToolUIPart(part)) return;
+    const name = getToolName(part);
+    
+    if (name === "kapruka_search_products" && part.state === "output-available") {
+      const journeyFields = useShoppingStore.getState().journey.fields;
+      const recipient = useShoppingStore.getState().recipient;
+
+      const products = filterProductsForContext(
+        parseSearchResults(part.output),
+        {
+          searchQuery: extractSearchQuery(part.input),
+          recipient:
+            typeof journeyFields.recipient === "string"
+              ? journeyFields.recipient
+              : recipient,
+          preferences:
+            typeof journeyFields.preferences === "string"
+              ? journeyFields.preferences
+              : undefined,
+          occasion:
+            typeof journeyFields.occasion === "string"
+              ? journeyFields.occasion
+              : undefined,
+        },
+        extractSearchLimit(part.input) ?? 5
+      );
+
+      if (products.length > 0) {
+        allProducts.push({ products, toolCallId: part.toolCallId });
+        productToolIndices.add(index);
+      }
+    }
+  });
+
+  // If we have multiple product searches, render them as a unified grid
+  const shouldRenderUnifiedGrid = allProducts.length > 1;
+  let unifiedGridRendered = false;
+
   return (
     <Message
       className={cn(isAssistant ? "max-w-full" : undefined)}
@@ -280,6 +323,17 @@ export function MessageRenderer({
           }
 
           if (isToolUIPart(part)) {
+            // Skip individual product tool renders if we're showing unified grid
+            if (shouldRenderUnifiedGrid && productToolIndices.has(index)) {
+              // Render the unified grid only once, after the first product tool
+              if (!unifiedGridRendered && index === Math.min(...productToolIndices)) {
+                unifiedGridRendered = true;
+                const combinedProducts = allProducts.flatMap((p) => p.products);
+                return <ProductGrid key={key} products={combinedProducts} />;
+              }
+              return null;
+            }
+
             return <ToolPartView key={key} part={part} />;
           }
 
