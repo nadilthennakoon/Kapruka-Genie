@@ -31,7 +31,7 @@ import {
 import { cn } from "@/lib/utils";
 import { useCartStore } from "@/stores/use-cart-store";
 import { useShoppingStore } from "@/stores/use-shopping-store";
-import type { OrderResult } from "@/lib/types/shopping";
+import type { OrderResult, Product } from "@/lib/types/shopping";
 import { SparklesIcon } from "lucide-react";
 import { DeliveryQuoteCard } from "./delivery-quote-card";
 import { OrderSuccess } from "./order-success";
