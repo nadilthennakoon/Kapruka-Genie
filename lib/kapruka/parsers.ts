@@ -251,21 +251,82 @@ export function dedupeProductsById(products: Product[]): Product[] {
   });
 }
 
+// ---------------------------------------------------------------------------
+// Guards for parseProduct
+// ---------------------------------------------------------------------------
+
+/**
+ * Return true when an object looks like an error envelope rather than a product.
+ * The Kapruka MCP sometimes returns `{ error: "...", code: 404 }` on failure.
+ * We must not coerce those into product cards.
+ */
+function looksLikeErrorObject(obj: UnknownRecord): boolean {
+  // Explicit error flag from MCP
+  if (obj.isError === true) return true;
+  // Error-shaped objects with no product-like fields
+  const hasProductFields =
+    obj.name != null ||
+    obj.title != null ||
+    obj.id != null ||
+    obj.product_id != null ||
+    obj.productId != null ||
+    obj.sku != null ||
+    obj.price != null ||
+    obj.amount != null ||
+    obj.product != null;
+  const hasErrorFields = obj.error != null || obj.message != null;
+  return hasErrorFields && !hasProductFields;
+}
+
+/**
+ * A product is "valid" if it has a real name (not the fallback "Unnamed product")
+ * OR a real ID (not the generated "product-0" fallback).
+ * This prevents error envelopes that slip through coerceProduct from being
+ * rendered as blank product cards.
+ */
+function isValidProduct(product: Product): boolean {
+  const hasRealName = product.name !== "Unnamed product";
+  const hasRealId = !product.id.startsWith("product-");
+  return hasRealName || hasRealId;
+}
+
 /** Parse a single-product tool result. */
 export function parseProduct(output: unknown, tool?: string): Product | null {
+  // Guard: if the MCP flagged this as an error, never render a product card.
+  if (isToolError(output)) {
+    logParseFallback("parseProduct", output, tool);
+    return null;
+  }
+
   const structured = extractStructured(output);
   if (Array.isArray(structured)) {
     const first = structured[0];
     if (first && typeof first === "object") {
-      return coerceProduct(first as UnknownRecord, 0);
+      const product = coerceProduct(first as UnknownRecord, 0);
+      // Reject placeholder products with no real data.
+      if (!isValidProduct(product)) {
+        logParseFallback("parseProduct", output, tool);
+        return null;
+      }
+      return product;
     }
     logParseFallback("parseProduct", output, tool);
     return null;
   }
   if (structured && typeof structured === "object") {
     const obj = structured as UnknownRecord;
+    // Guard against coercing an error envelope (e.g. { error: "...", isError: true }).
+    if (looksLikeErrorObject(obj)) {
+      logParseFallback("parseProduct", output, tool);
+      return null;
+    }
     const candidate = (obj.product ?? obj.data ?? obj) as UnknownRecord;
-    return coerceProduct(candidate, 0);
+    const product = coerceProduct(candidate, 0);
+    if (!isValidProduct(product)) {
+      logParseFallback("parseProduct", output, tool);
+      return null;
+    }
+    return product;
   }
   logParseFallback("parseProduct", output, tool);
   return null;

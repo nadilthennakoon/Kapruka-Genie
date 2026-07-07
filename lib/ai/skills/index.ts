@@ -119,6 +119,50 @@ export function activateSkills(ctx: ActivationContext): Skill[] {
   return active;
 }
 
+// ---------------------------------------------------------------------------
+// Selective skill picker (subagent architecture)
+// ---------------------------------------------------------------------------
+
+/**
+ * Select skills from the registry by explicit ID list.
+ *
+ * Used by `buildAgentSystemPrompt()` so each subagent can declare exactly
+ * which skills it needs. Skills whose activation rule fails against the
+ * current context are still included — the subagent has declared it wants
+ * them regardless. Sub-skills of matched parents are included if their
+ * own activation rule passes (or is absent).
+ */
+export function selectSkillsById(
+  ids: string[],
+  ctx: ActivationContext
+): Skill[] {
+  const idSet = new Set(ids);
+  const selected: Skill[] = [];
+
+  for (const skill of ALL_SKILLS) {
+    if (idSet.has(skill.id)) {
+      selected.push(skill);
+
+      // Include sub-skills that pass their own activation rule
+      if (skill.subSkills) {
+        for (const sub of skill.subSkills) {
+          if (idSet.has(sub.id)) {
+            selected.push(sub);
+          } else {
+            const subActive =
+              sub.activationRule == null || sub.activationRule(ctx);
+            if (subActive) {
+              selected.push(sub);
+            }
+          }
+        }
+      }
+    }
+  }
+
+  return selected;
+}
+
 /**
  * Lightweight version — returns just the IDs for logging.
  */
