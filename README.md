@@ -1,6 +1,6 @@
 # Kapruka Genie
 
-**Kapruka Genie** is an AI-powered shopping concierge for [Kapruka](https://www.kapruka.com) — Sri Lanka’s leading online store for gifts, cakes, flowers, groceries, and island-wide delivery. Customers chat naturally with a proactive assistant that searches the catalog, recommends products, manages the cart, validates delivery, places orders, and tracks shipments — in English, Sinhala, Tamil, Tanglish, or Singlish.
+**Kapruka Genie** is an AI-powered shopping concierge for [Kapruka](https://www.kapruka.com) — Sri Lanka's leading online store for gifts, cakes, flowers, groceries, and island-wide delivery. Customers chat naturally with a proactive assistant that searches the catalog, recommends products, manages the cart, validates delivery, places orders, and tracks shipments — in English, Sinhala, Tamil, Tanglish, or Singlish.
 
 Built with **Next.js**, the **Vercel AI SDK**, **Google Vertex AI (Gemini)**, and the **Kapruka MCP** tool server.
 
@@ -12,6 +12,7 @@ Built with **Next.js**, the **Vercel AI SDK**, **Google Vertex AI (Gemini)**, an
 - [Features](#features)
 - [What makes Genie unique](#what-makes-genie-unique)
 - [Architecture](#architecture)
+- [Subagent architecture](#subagent-architecture)
 - [Tech stack](#tech-stack)
 - [Project structure](#project-structure)
 - [Prerequisites](#prerequisites)
@@ -29,7 +30,7 @@ Built with **Next.js**, the **Vercel AI SDK**, **Google Vertex AI (Gemini)**, an
 
 Kapruka Genie is not a generic product search box. It behaves like a **personal shopper**: it understands occasions, budgets, recipients, and preferences; asks one thoughtful question at a time; curates a small set of recommendations with reasoning; and guides customers through delivery validation and checkout.
 
-The assistant connects to Kapruka’s live commerce APIs through **Model Context Protocol (MCP)** tools. Tool results are parsed into typed domain objects and rendered as rich UI — product cards, delivery quotes, order confirmations, and tracking timelines — never as raw JSON in the chat.
+The assistant connects to Kapruka's live commerce APIs through **Model Context Protocol (MCP)** tools. Tool results are parsed into typed domain objects and rendered as rich UI — product cards, delivery quotes, order confirmations, and tracking timelines — never as raw JSON in the chat.
 
 Guests can shop without signing in. Signed-in users get **persistent conversation history**, **saved delivery profiles**, AI-generated chat titles, and seamless migration of guest sessions after login. First-time visitors see a **trilingual welcome dialog** explaining what Genie can do and why signing in helps.
 
@@ -40,6 +41,7 @@ Guests can shop without signing in. Signed-in users get **persistent conversatio
 ### Conversational shopping
 
 - Natural-language chat powered by **Google Vertex AI Gemini** (`gemini-3.5-flash` by default; configurable via `GOOGLE_VERTEX_MODEL`).
+- **Supervisor + 4 subagent architecture** — a lightweight intent classifier routes each request to the right specialist: Product Discovery, Delivery Check, Checkout, or Order Tracking.
 - **Multi-step tool orchestration** — search → product detail → delivery check → cart → order in a single conversation.
 - **Hero starter chips** for common intents: order a cake, send flowers, find a gift, track an order, grocery delivery.
 - **Streaming responses** with markdown, reasoning blocks, and live tool-status indicators.
@@ -74,7 +76,7 @@ Journey state is tracked in the shopping store and injected into the system prom
 
 - Persistent **shopping cart** with add/remove and quantity.
 - **Checkout stepper** in the cart drawer: delivery validation → recipient details → payment summary.
-- Delivery fee and perishable warnings surfaced from Kapruka’s delivery API.
+- Delivery fee and perishable warnings surfaced from Kapruka's delivery API.
 - Optional gift message and sender details for gift orders.
 - **Saved delivery profile** for signed-in users — name, phone, address, and city auto-saved after self-purchase orders and pre-filled on the next checkout.
 
@@ -82,7 +84,7 @@ Journey state is tracked in the shopping store and injected into the system prom
 
 - Per-user profile stored in Supabase (`user_profiles` table).
 - **`GET` / `PUT` `/api/profile`** — read or update saved contact details (Clerk auth required).
-- Profile is injected into the **system prompt** so the agent can offer: *“Use your saved details or change them?”* at checkout.
+- Profile is injected into the **system prompt** so the agent can offer: *"Use your saved details or change them?"* at checkout.
 - Auto-saved after successful orders via `/api/order` or chat `kapruka_create_order` (self-purchase only).
 - If the migration has not been applied yet, profile features degrade gracefully — chat continues without saved details.
 
@@ -103,7 +105,7 @@ Reduces redundant `kapruka_search_products` MCP calls (especially under the ~60 
 
 ### Agent Skills System
 
-The system prompt is modular — instead of one monolithic 15K+ character prompt loaded on every request, the **skills engine** selectively activates only the prompt sections relevant to each conversation turn.
+The system prompt is modular — instead of one monolithic 15K+ character prompt loaded on every request, the **skills engine** selectively activates only the prompt sections relevant to each conversation turn. Each subagent also declares exactly which skill IDs it needs, further reducing token usage.
 
 | Category | Activation | Example skills |
 | -------- | ---------- | -------------- |
@@ -115,8 +117,8 @@ The system prompt is modular — instead of one monolithic 15K+ character prompt
 
 - **18 skills** across 5 categories in `lib/ai/skills/`.
 - Each skill declares a section type (`personality`, `rules`, `examples`, `context`), priority, and optional activation rule.
-- Activation rules use keyword matching on the latest user message, shopping state inspection, and conversation phase.
-- Skills compose into a single prompt string grouped by section and sorted by priority.
+- `buildAgentSystemPrompt(skillIds, state, options)` — subagents call this with an explicit list of skill IDs instead of running the full activation engine.
+- `selectSkillsById()` in `lib/ai/skills/index.ts` picks exactly the requested skills.
 - Active skill IDs are logged on every request for observability.
 - **~35-45% token reduction** on average; up to ~57% for simple queries like order tracking.
 
@@ -172,20 +174,21 @@ See `docs/skills-system.md` for the full architecture, how to create new skills,
 
 ## What makes Genie unique
 
-1. **Sri Lanka–first concierge** — Built for Kapruka’s catalog, delivery cities, LKR pricing, and local gifting culture—not a generic e-commerce chatbot.
-2. **MCP-native commerce** — Seven Kapruka tools are discovered at runtime from the MCP server with schema-accurate `params` wrapping, so the model calls real APIs instead of hallucinating products.
-3. **Generative UI, not JSON dumps** — Parsers in `lib/kapruka/parsers.ts` normalize messy MCP payloads; the UI never shows raw tool output.
-4. **Gift vs. self intent** — The assistant distinguishes buying for someone else from buying for yourself and skips unnecessary recipient questions on self-purchases.
-5. **Tanglish and Singlish** — First-class support for how Sri Lankans actually text (romanized Sinhala/Tamil mixed with English), not just script switching.
-6. **Hybrid tool execution** — Server MCP tools (search, order, track) plus a browser `add_to_cart` tool for instant cart updates without a round trip.
-7. **Voice input** — Native speech-to-text with multilingual support (Sinhala, English, Tamil) and device selection for hands-free shopping.
-8. **Vertex compatibility layer** — Custom fetch middleware strips unsupported `function_call` IDs from Vertex API requests so multi-turn tool history works reliably on Google Cloud.
-9. **Guest-to-user continuity** — Shop anonymously, then sign in to keep the same conversation, cart, and journey.
-10. **Tiered search cache** — Conversation-scoped and cross-chat product caches cut MCP traffic and survive rate limits with stale-result fallback.
-11. **Remembered delivery details** — Signed-in customers reuse saved contact info instead of retyping name, phone, and address every order.
-12. **Trilingual welcome onboarding** — First-visit dialog in English, Sinhala, and Tamil explains features and benefits with optional sign-in.
-13. **Content moderation** — Lightweight in-process profanity filter with multilingual blocklists catches inappropriate messages before model invocation.
-14. **Modular skills-based prompt** — 18 skills loaded conditionally based on journey, cart state, and conversation keywords, reducing system prompt token usage by ~35-45% per request.
+1. **Sri Lanka–first concierge** — Built for Kapruka's catalog, delivery cities, LKR pricing, and local gifting culture—not a generic e-commerce chatbot.
+2. **Supervisor + subagent routing** — A lightweight LLM classifier routes each turn to the right specialist. Each subagent gets only the tools and prompt skills it actually needs.
+3. **MCP-native commerce** — Seven Kapruka tools are discovered at runtime from the MCP server with schema-accurate `params` wrapping, so the model calls real APIs instead of hallucinating products.
+4. **Generative UI, not JSON dumps** — Parsers in `lib/kapruka/parsers.ts` normalize messy MCP payloads; the UI never shows raw tool output.
+5. **Gift vs. self intent** — The assistant distinguishes buying for someone else from buying for yourself and skips unnecessary recipient questions on self-purchases.
+6. **Tanglish and Singlish** — First-class support for how Sri Lankans actually text (romanized Sinhala/Tamil mixed with English), not just script switching.
+7. **Hybrid tool execution** — Server MCP tools (search, order, track) plus a browser `add_to_cart` tool for instant cart updates without a round trip.
+8. **Voice input** — Native speech-to-text with multilingual support (Sinhala, English, Tamil) and device selection for hands-free shopping.
+9. **Vertex compatibility layer** — Custom fetch middleware strips unsupported `function_call` IDs from Vertex API requests so multi-turn tool history works reliably on Google Cloud.
+10. **Guest-to-user continuity** — Shop anonymously, then sign in to keep the same conversation, cart, and journey.
+11. **Tiered search cache** — Conversation-scoped and cross-chat product caches cut MCP traffic and survive rate limits with stale-result fallback.
+12. **Remembered delivery details** — Signed-in customers reuse saved contact info instead of retyping name, phone, and address every order.
+13. **Trilingual welcome onboarding** — First-visit dialog in English, Sinhala, and Tamil explains features and benefits with optional sign-in.
+14. **Content moderation** — Lightweight in-process profanity filter with multilingual blocklists catches inappropriate messages before model invocation.
+15. **Modular skills-based prompt** — 18 skills loaded conditionally based on journey, cart state, and conversation keywords, reducing system prompt token usage by ~35-45% per request.
 
 ---
 
@@ -202,13 +205,23 @@ See `docs/skills-system.md` for the full architecture, how to create new skills,
                             │ POST /api/transcribe (audio)
                             ▼
 ┌─────────────────────────────────────────────────────────────────┐
-│  Next.js API (Node.js runtime)                                │
-│  auth (Clerk) · load saved profile · load L1/L2 search cache    │
-│  content moderation (multilingual profanity filter)             │
-│  skills engine → activate relevant prompt skills                 │
-│  streamText(Gemini via Vertex) + skills prompt + shoppingState  │
-│  cached MCP tools → Kapruka tools (HTTP)                        │
-│  onFinish → close MCP · persist session + search cache to KV    │
+│  /api/chat — SUPERVISOR (Next.js, Node.js runtime)              │
+│                                                                 │
+│  1. Auth (Clerk) · load saved profile · load L1/L2 cache        │
+│  2. Content moderation (multilingual profanity filter)          │
+│  3. Open shared Kapruka MCP client, wrap tools with cache       │
+│  4. classifyIntent() → generateText → pick subagent             │
+│  5. Build tool subset for chosen agent                          │
+│  6. Dispatch → subagent.run(ctx) → stream                       │
+│  7. finishReason → close MCP · persist session + cache to KV    │
+│                                                                 │
+│  ┌──────────────────────────────────────────────────────────┐   │
+│  │  lib/ai/agents/                                          │   │
+│  │                                                          │   │
+│  │  product-discovery   delivery-check   checkout   tracking│   │
+│  │  15 skills           5 skills         6 skills   5 skills│   │
+│  │  3 tools             2 tools          4 tools    1 tool  │   │
+│  └──────────────────────────────────────────────────────────┘   │
 └───────────┬─────────────────────────────┬───────────────────────┘
             │                             │
             ▼                             ▼
@@ -228,15 +241,82 @@ See `docs/skills-system.md` for the full architecture, how to create new skills,
 
 1. **Voice input (optional)**: User records audio via `SpeechInput` → browser sends audio blob to `/api/transcribe` → Google Speech-to-Text transcribes (Sinhala/English/Tamil) → text appears in chat input.
 2. Client sends `messages`, `shoppingState`, `sessionId`, and optional `conversationId`.
-3. Server runs **content moderation** (multilingual profanity filter), resolves session language, and loads Clerk `userId` when signed in.
+3. Supervisor runs **content moderation**, resolves session language, and loads Clerk `userId`.
 4. Loads **saved delivery profile** (Supabase) and **L1/L2 product search cache** (Vercel KV).
-5. Opens the Kapruka MCP client, wraps `kapruka_search_products` with tiered cache lookup.
-6. **Skills engine** evaluates activation rules against shopping state + latest message → loads only relevant prompt sections.
-7. `streamText` runs with up to **8 tool steps** per turn (`stepCountIs(8)`).
-8. Stream returns UI message parts (text, tool calls, tool results) to the client.
-9. Client renders tools via `MessageRenderer`; `add_to_cart` runs in the browser.
-10. On finish, MCP client closes; session state and dirty search caches save to KV.
-11. Signed-in users auto-save conversation snapshots to Supabase (with AI title generation).
+5. Opens one shared Kapruka MCP client and wraps tools with tiered cache lookup.
+6. **`classifyIntent()`** makes a fast non-streaming `generateText` call → returns the agent name.
+7. Supervisor builds the **tool subset** for the chosen agent and constructs `SubAgentContext`.
+8. Dispatches to the matching subagent (`runProductDiscovery`, `runDeliveryCheck`, `runCheckout`, `runOrderTracking`), each of which calls `streamText` with its own skills and tool subset.
+9. Stream returns UI message parts (text, tool calls, tool results) to the client.
+10. Client renders tools via `MessageRenderer`; `add_to_cart` runs in the browser.
+11. On finish, MCP client closes; session state and dirty search caches save to KV.
+12. Signed-in users auto-save conversation snapshots to Supabase (with AI title generation).
+
+---
+
+## Subagent architecture
+
+The `lib/ai/agents/` directory contains the supervisor and the four specialized subagents. Every chat request goes through the supervisor which classifies the user's intent and hands off to the appropriate specialist.
+
+```
+lib/ai/agents/
+├── types.ts            ← SubAgentContext interface, AgentName union
+├── supervisor.ts       ← classifyIntent() — LLM-based routing
+├── product-discovery.ts
+├── delivery-check.ts
+├── checkout.ts
+└── order-tracking.ts
+```
+
+### Supervisor (`supervisor.ts`)
+
+`classifyIntent(latestMessage, shoppingState)` makes a single non-streaming `generateText` call with a compact classification prompt. It returns one of four agent names. Falls back to `product_discovery` on any error.
+
+**Fast-path routing hints built into the classification prompt:**
+
+| Signal | → Agent |
+| ------ | ------- |
+| Order number pattern in message | `order_tracking` |
+| Cart has items + checkout/buy/pay keywords | `checkout` |
+| Delivery city/date availability, shipping questions | `delivery_check` |
+| Everything else (browsing, search, greetings, journeys) | `product_discovery` |
+
+### Subagents
+
+Each subagent is a TypeScript module that exports a single `run*(ctx: SubAgentContext)` function. It calls `streamText` with its own system prompt (built from explicit skill IDs via `buildAgentSystemPrompt`) and its own tool subset. The returned `StreamTextResult` is piped directly back to the client by the supervisor.
+
+| Agent | Skills | Registered tools | Max steps |
+|-------|--------|-----------------|-----------|
+| **Product Discovery** | core-identity, core-tools, core-language-policy, core-tone-policy, core-scope-boundaries, behavioral-hidden-decision, behavioral-decision-leadership, behavioral-emotional-intelligence, behavioral-recommendation, behavioral-conversation-memory, journey-advisor, journey-gift, journey-cake, journey-flower, examples-behavioral | `kapruka_search_products`, `kapruka_get_product`, `add_to_cart` | 8 |
+| **Delivery Check** | core-identity, core-language-policy, core-tone-policy, flow-delivery | `kapruka_check_delivery`, `kapruka_list_delivery_cities` | 4 |
+| **Checkout** | core-identity, core-language-policy, core-tone-policy, flow-checkout, flow-delivery | `add_to_cart`, `kapruka_check_delivery`, `kapruka_list_delivery_cities`, `kapruka_create_order` | 8 |
+| **Order Tracking** | core-identity, core-language-policy, core-tone-policy, flow-order-tracking | `kapruka_track_order` | 4 |
+
+### Context (`types.ts`)
+
+`SubAgentContext` is the standard payload the supervisor builds and passes to every subagent:
+
+```typescript
+interface SubAgentContext {
+  messages: ModelMessage[];          // full conversation history
+  shoppingState?: Partial<ShoppingState>;
+  savedProfile?: UserDeliveryProfile | null;
+  convProductCache?: ProductSearchCache | null;
+  userProductCache?: ProductSearchCache | null;
+  tools: Record<string, Tool>;       // pre-filtered tool subset
+  latestUserMessage: string;
+  messageCount: number;
+  sessionId?: string;
+  conversationId?: string;
+}
+```
+
+### Key design decisions
+
+- **Client unchanged** — `useChat` still POSTs to `/api/chat`. The subagent architecture is entirely server-side.
+- **One shared MCP client per request** — opened by the supervisor, passed via context, closed in `finishReason`.
+- **Precise tool lists** — each agent only receives the tools listed in its skill preamble. Checkout/delivery-check/order-tracking agents use a hand-written `TOOL_PREAMBLE` instead of `core-tools` to avoid confusing the model with tools it doesn't have.
+- **Per-agent skill IDs** — `buildAgentSystemPrompt(skillIds, state, options)` selects skills by explicit ID rather than running the full activation engine, so each agent has a deterministic, minimal prompt.
 
 ---
 
@@ -248,7 +328,7 @@ See `docs/skills-system.md` for the full architecture, how to create new skills,
 | Framework     | [Next.js 16](https://nextjs.org) (App Router)                                                                                     |
 | UI            | React 19, Tailwind CSS 4, [shadcn/ui](https://ui.shadcn.com), [AI Elements](https://ai-sdk.dev/elements)                          |
 | AI            | [Vercel AI SDK 6](https://sdk.vercel.ai), [@ai-sdk/google-vertex](https://sdk.vercel.ai/providers/ai-sdk-providers/google-vertex) |
-| Model         | Google Vertex AI — Gemini 3.5 Flash (chat); Gemini 2.5 Flash (titles)                                                             |
+| Model         | Google Vertex AI — Gemini 3.5 Flash (chat + routing); Gemini 2.5 Flash (titles)                                                   |
 | Speech        | Google Speech-to-Text API (Sinhala · English · Tamil)                                                                             |
 | Tools         | [MCP](https://modelcontextprotocol.io) over HTTP (`@ai-sdk/mcp`)                                                                  |
 | Auth          | [Clerk](https://clerk.com)                                                                                                        |
@@ -267,7 +347,7 @@ See `docs/skills-system.md` for the full architecture, how to create new skills,
 kapruka-chat/
 ├── app/
 │   ├── api/
-│   │   ├── chat/              # Main AI streaming endpoint (cache + profile)
+│   │   ├── chat/              # Supervisor endpoint — classifyIntent + subagent dispatch
 │   │   ├── conversations/     # CRUD for saved chats (Clerk + Supabase)
 │   │   ├── delivery/          # Delivery validation proxy
 │   │   ├── order/             # Order placement proxy (+ profile auto-save)
@@ -282,15 +362,25 @@ kapruka-chat/
 │   └── ui/                    # shadcn components
 ├── hooks/                     # Guest chat migration, etc.
 ├── lib/
-│   ├── ai/                    # Model, system prompt, MCP client, Vertex helpers
-│   │   └── skills/            # Modular prompt skills (core, journeys, flows, behavioral)
+│   ├── ai/
+│   │   ├── agents/            # Subagent architecture
+│   │   │   ├── types.ts       #   SubAgentContext, AgentName
+│   │   │   ├── supervisor.ts  #   classifyIntent() — LLM routing
+│   │   │   ├── product-discovery.ts
+│   │   │   ├── delivery-check.ts
+│   │   │   ├── checkout.ts
+│   │   │   └── order-tracking.ts
+│   │   ├── skills/            # Modular prompt skills (core, journeys, flows, behavioral)
+│   │   ├── system-prompt.ts   # buildSystemPrompt + buildAgentSystemPrompt
+│   │   ├── cached-mcp-tools.ts# Tiered search cache wrapper
+│   │   └── mcp-client.ts      # Kapruka MCP client factory
+│   ├── cache/                 # L1/L2 product search cache (Vercel KV)
 │   ├── conversation/          # Supabase store, titles, client API
 │   ├── i18n/                  # Language detection and labels
 │   ├── journeys/              # Gift / cake / flower journey definitions
-│   ├── kapruka/               # MCP output parsers
-│   ├── cache/                 # L1/L2 product search cache (Vercel KV)
-│   ├── profile/               # Supabase profile store, order auto-save
+│   ├── kapruka/               # MCP output parsers + product relevance filter
 │   ├── moderation/            # Content filter for chat input
+│   ├── profile/               # Supabase profile store, order auto-save
 │   ├── session/               # KV / in-memory session stores
 │   ├── welcome/               # First-visit dialog copy and storage
 │   └── types/                 # Shopping, conversation, and profile types
@@ -409,24 +499,31 @@ npm run lint     # ESLint
 ### Key files to know
 
 
-| File                                      | Purpose                                              |
-| ----------------------------------------- | ---------------------------------------------------- |
-| `app/api/chat/route.ts`                   | Streaming chat, profile load, cached MCP tools      |
-| `app/api/transcribe/route.ts`             | Speech-to-text transcription (Google Speech API)     |
-| `app/api/profile/route.ts`                | Saved delivery profile API                           |
-| `lib/ai/system-prompt.ts`                 | Skills-based prompt builder + profile & cache blocks |
-| `lib/ai/skills/index.ts`                  | Skill registry, activation engine, prompt composer   |
-| `lib/ai/skills/types.ts`                  | Skill interfaces and activation types                |
-| `lib/ai/cached-mcp-tools.ts`              | Tiered search cache wrapper + order profile save     |
-| `lib/cache/product-search-cache.ts`       | L1/L2 KV cache get/save/evict                        |
-| `lib/profile/supabase-profile-store.ts`   | Profile read/write (graceful if table missing)       |
-| `components/kapruka/genie-chat.tsx`       | `useChat` hook, persistence, tool handling           |
-| `components/kapruka/welcome-dialog.tsx`   | Trilingual first-visit onboarding                    |
-| `components/kapruka/message-renderer.tsx` | Maps message parts → UI components                   |
-| `components/ai-elements/speech-input.tsx` | Voice recording component with visual feedback       |
-| `lib/kapruka/parsers.ts`                  | Normalizes MCP tool output                           |
-| `lib/moderation/content-moderator.ts`     | Chat input profanity filter                          |
-| `lib/welcome/welcome-copy.ts`             | Multilingual welcome dialog content                  |
+| File                                      | Purpose                                                         |
+| ----------------------------------------- | --------------------------------------------------------------- |
+| `app/api/chat/route.ts`                   | **Supervisor** — classify intent, build tool subset, dispatch   |
+| `lib/ai/agents/supervisor.ts`             | `classifyIntent()` — LLM routing via `generateText`             |
+| `lib/ai/agents/product-discovery.ts`      | Search, recommendations, journeys (15 skills, 3 tools)          |
+| `lib/ai/agents/delivery-check.ts`         | Delivery validation (5 skills, 2 tools)                         |
+| `lib/ai/agents/checkout.ts`               | Cart + order placement (6 skills, 4 tools)                      |
+| `lib/ai/agents/order-tracking.ts`         | Order status (5 skills, 1 tool)                                 |
+| `lib/ai/agents/types.ts`                  | `SubAgentContext` interface, `AgentName` union                   |
+| `lib/ai/system-prompt.ts`                 | `buildSystemPrompt` + `buildAgentSystemPrompt` (skill-ID picker)|
+| `lib/ai/skills/index.ts`                  | Skill registry, activation engine, `selectSkillsById`           |
+| `lib/ai/skills/types.ts`                  | Skill interfaces and activation types                           |
+| `lib/ai/cached-mcp-tools.ts`              | Tiered search cache wrapper + order profile save                |
+| `lib/cache/product-search-cache.ts`       | L1/L2 KV cache get/save/evict                                   |
+| `lib/profile/supabase-profile-store.ts`   | Profile read/write (graceful if table missing)                  |
+| `lib/kapruka/parsers.ts`                  | Normalizes MCP tool output; guards against error envelopes      |
+| `lib/kapruka/product-relevance.ts`        | Gender-aware product filtering and grid limit                   |
+| `components/kapruka/genie-chat.tsx`       | `useChat` hook, persistence, `add_to_cart` tool handler         |
+| `components/kapruka/message-renderer.tsx` | Maps message parts → UI components                              |
+| `components/kapruka/welcome-dialog.tsx`   | Trilingual first-visit onboarding                               |
+| `components/ai-elements/speech-input.tsx` | Voice recording with visual feedback                            |
+| `lib/moderation/content-moderator.ts`     | Chat input profanity filter                                     |
+| `lib/welcome/welcome-copy.ts`             | Multilingual welcome dialog content                             |
+| `app/api/transcribe/route.ts`             | Speech-to-text transcription (Google Speech API)                |
+| `app/api/profile/route.ts`                | Saved delivery profile API                                      |
 
 
 ### Local Vertex AI auth
