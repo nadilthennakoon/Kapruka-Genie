@@ -142,10 +142,12 @@ export function inferTargetAudience(
 export function filterProductsForContext(
   products: Product[],
   context: ProductFilterContext,
-  maxItems = 5
+  maxItems = 6
 ): Product[] {
   const target = inferTargetAudience(context);
-  const limit = Math.min(maxItems, 5);
+  // Honour the caller's limit directly — the agent sets it intentionally.
+  // (The default of 5 applies only when no search limit was specified.)
+  const limit = maxItems;
 
   if (!target || products.length === 0) {
     return products.slice(0, limit);
