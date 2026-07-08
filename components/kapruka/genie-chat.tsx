@@ -176,7 +176,7 @@ function VoiceInputBridge({ disabled }: { disabled?: boolean }) {
               "flex size-5 items-center justify-center rounded-full",
               "text-muted-foreground/50 transition-all duration-150",
               "hover:bg-muted hover:text-muted-foreground",
-              "opacity-0 group-hover:opacity-100",
+              "opacity-100 sm:opacity-0 sm:group-hover:opacity-100",
               micSelectorOpen && "opacity-100 text-muted-foreground",
               disabled && "pointer-events-none opacity-0",
             )}
