@@ -110,7 +110,8 @@ function describeCachedProducts(
     blocks.push(
       `# Products already loaded this conversation
 ${conversation.join("\n")}
-If the customer asks about items above, answer from this list. Only call kapruka_search_products for NEW queries.`
+Use this list to answer factual questions (price, availability, description) WITHOUT calling kapruka_search_products.
+HOWEVER — if the customer wants to SEE, BROWSE, or BUY products (e.g. "show me", "what are my options", "add to cart"), you MUST call kapruka_search_products so the UI can render product cards. Do not just describe products from memory when the customer expects a visual grid.`
     );
   }
 
@@ -118,7 +119,8 @@ If the customer asks about items above, answer from this list. Only call kapruka
     blocks.push(
       `# Products from your recent Kapruka searches (other chats)
 ${userRecent.join("\n")}
-These may be slightly outdated — re-search only if the customer asks about stock/price or wants something new.`
+These may be slightly outdated. Use them only to answer quick factual questions.
+If the customer wants to SEE or BROWSE products, always call kapruka_search_products — do not rely on this list to substitute for a visible product grid.`
     );
   }
 
