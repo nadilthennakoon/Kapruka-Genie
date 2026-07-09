@@ -31,6 +31,7 @@ import { buildShoppingStateSnapshot } from "@/lib/conversation/shopping-snapshot
 import { titleFromMessages } from "@/lib/conversation/title";
 import {
   clearStashedGuestChat,
+  readStashedGuestChat,
   stashGuestChat,
 } from "@/lib/guest-chat-storage";
 import type { CartItem } from "@/lib/types/shopping";
@@ -133,6 +134,27 @@ export function GenieApp({ initialMountKey = "draft-0" }: { initialMountKey?: st
     onMigrated,
     onLoadExisting,
   });
+
+  // On initial load: if the user is a guest with no stashed chat, clear any
+  // cart items that were persisted to localStorage in a previous session.
+  const guestBootstrapped = useRef(false);
+  useEffect(() => {
+    if (!isLoaded) {
+      return;
+    }
+    if (isSignedIn) {
+      return;
+    }
+    if (guestBootstrapped.current) {
+      return;
+    }
+    guestBootstrapped.current = true;
+    // Only clear if there is no stashed guest chat to restore (i.e. the user
+    // did not open the sign-in modal in this tab before closing the browser).
+    if (!readStashedGuestChat()) {
+      startNewConversation();
+    }
+  }, [isLoaded, isSignedIn, startNewConversation]);
 
   useEffect(() => {
     if (!isLoaded) {
