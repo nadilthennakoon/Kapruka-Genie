@@ -12,6 +12,7 @@ type LabelKey =
   | "needGift"
   | "showFlowers"
   | "proceedCheckout"
+  | "checkoutIntent"
   | "errorTitle"
   | "errorBody"
   | "tryAgain"
@@ -45,6 +46,7 @@ const labels: Record<Language, Record<LabelKey, string>> = {
       "I couldn't reach the Kapruka store just now — this can happen with a busy connection. Please try again in a moment.",
     tryAgain: "Try again",
     dismiss: "Dismiss",
+    checkoutIntent: "I'd like to proceed to checkout with the items in my cart.",
   },
   sinhala: {
     ...ENGLISH_EVERYWHERE,
@@ -58,6 +60,7 @@ const labels: Record<Language, Record<LabelKey, string>> = {
       "මට මේ මොහොතේ Kapruka වෙළඳසැලට සම්බන්ධ විය නොහැකි විය. කරුණාකර මොහොතකින් නැවත උත්සාහ කරන්න.",
     tryAgain: "නැවත උත්සාහ කරන්න",
     dismiss: "ඉවත් කරන්න",
+    checkoutIntent: "මගේ Cart එකේ තියන බඩු එක්ක checkout කරන්න ඕනේ.",
   },
   tamil: {
     ...ENGLISH_EVERYWHERE,
@@ -72,6 +75,7 @@ const labels: Record<Language, Record<LabelKey, string>> = {
       "இப்போ Kapruka store-க்கு connect ஆக முடியவில்லை. சிறிது நேரம் கழித்து மீண்டும் try செய்யுங்கள்.",
     tryAgain: "மீண்டும் try செய்",
     dismiss: "Close",
+    checkoutIntent: "என் cart-ல உள்ள items-ஐ checkout செய்ய விரும்புகிறேன்.",
   },
   tanglish: {
     ...ENGLISH_EVERYWHERE,
@@ -86,6 +90,7 @@ const labels: Record<Language, Record<LabelKey, string>> = {
       "Ippo Kapruka store ku connect aagala — connection busy ah irukkalam. Konjam wait pannitu, apram try pannunga.",
     tryAgain: "Aparam try pannunga",
     dismiss: "Close pannunga",
+    checkoutIntent: "En cart la irukkara items a checkout panna virumbureen.",
   },
   singlish: {
     ...ENGLISH_EVERYWHERE,
@@ -100,6 +105,7 @@ const labels: Record<Language, Record<LabelKey, string>> = {
       "Mata dæn Kapruka store ekata connect wenna bæ una — connection eka busy wela wage. Poddak inna, passe ayemath try karanna.",
     tryAgain: "Ayemath try karanna",
     dismiss: "Close karanna",
+    checkoutIntent: "Mage cart eke thiyana items ekka checkout karanna one.",
   },
 };
 

@@ -7,15 +7,18 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Separator } from "@/components/ui/separator";
+import { Button } from "@/components/ui/button";
 import { t } from "@/lib/i18n/labels";
-import type { Language } from "@/lib/types/shopping";
+import type { Language, Product } from "@/lib/types/shopping";
 import { useCartStore } from "@/stores/use-cart-store";
 import { useUIStore } from "@/stores/use-ui-store";
-import { GiftIcon } from "lucide-react";
+import { GiftIcon, MinusIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import Image from "next/image";
 
 type CartDrawerProps = {
   language: Language;
+  onCartMutation?: (action: "increase" | "decrease" | "remove" | "clear", product?: Product) => void;
+  onCheckout?: () => void;
 };
 
 function CartItemImage({
@@ -47,9 +50,9 @@ function CartItemImage({
   );
 }
 
-export function CartDrawer({ language }: CartDrawerProps) {
+export function CartDrawer({ language, onCartMutation, onCheckout }: CartDrawerProps) {
   const { cartDrawerOpen, openCartDrawer, closeCartDrawer } = useUIStore();
-  const { items, getTotal, getCount } = useCartStore();
+  const { items, getTotal, getCount, updateQuantity, removeItem, clearCart } = useCartStore();
 
   const handleOpenChange = (open: boolean) => {
     if (open) {
@@ -57,6 +60,36 @@ export function CartDrawer({ language }: CartDrawerProps) {
       return;
     }
     closeCartDrawer();
+  };
+
+  const handleIncrease = (item: any) => {
+    updateQuantity(item.productId, item.quantity + 1);
+    onCartMutation?.("increase", item.product);
+    window.dispatchEvent(new CustomEvent("cart-mutation", { detail: { action: "increase", product: item.product } }));
+  };
+
+  const handleDecrease = (item: any) => {
+    updateQuantity(item.productId, item.quantity - 1);
+    onCartMutation?.("decrease", item.product);
+    window.dispatchEvent(new CustomEvent("cart-mutation", { detail: { action: "decrease", product: item.product } }));
+  };
+
+  const handleRemove = (item: any) => {
+    removeItem(item.productId);
+    onCartMutation?.("remove", item.product);
+    window.dispatchEvent(new CustomEvent("cart-mutation", { detail: { action: "remove", product: item.product } }));
+  };
+
+  const handleClear = () => {
+    clearCart();
+    onCartMutation?.("clear");
+    window.dispatchEvent(new CustomEvent("cart-mutation", { detail: { action: "clear" } }));
+  };
+
+  const handleCheckout = () => {
+    closeCartDrawer();
+    onCheckout?.();
+    window.dispatchEvent(new CustomEvent("checkout-intent"));
   };
 
   return (
@@ -100,6 +133,39 @@ export function CartDrawer({ language }: CartDrawerProps) {
                       (item.product?.price ?? 0) * item.quantity
                     ).toLocaleString()}
                   </p>
+                  
+                  <div className="mt-2 flex items-center justify-between">
+                    <div className="flex items-center rounded-md border border-border">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-7 w-7 rounded-none"
+                        onClick={() => handleDecrease(item)}
+                      >
+                        <MinusIcon className="h-3 w-3" />
+                      </Button>
+                      <span className="w-8 text-center text-sm font-medium">
+                        {item.quantity}
+                      </span>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-7 w-7 rounded-none"
+                        onClick={() => handleIncrease(item)}
+                      >
+                        <PlusIcon className="h-3 w-3" />
+                      </Button>
+                    </div>
+                    
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-7 w-7 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                      onClick={() => handleRemove(item)}
+                    >
+                      <Trash2Icon className="h-4 w-4" />
+                    </Button>
+                  </div>
                 </div>
               </div>
             ))
@@ -113,6 +179,15 @@ export function CartDrawer({ language }: CartDrawerProps) {
               <span className="text-primary">
                 LKR {getTotal().toLocaleString()}
               </span>
+            </div>
+            
+            <div className="flex flex-col gap-2 pt-2">
+              <Button onClick={handleCheckout} className="w-full">
+                Proceed to Checkout
+              </Button>
+              <Button onClick={handleClear} variant="outline" className="w-full text-destructive hover:bg-destructive/10 hover:text-destructive">
+                Clear Cart
+              </Button>
             </div>
           </>
         )}
