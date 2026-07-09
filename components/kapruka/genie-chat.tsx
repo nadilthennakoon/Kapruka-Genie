@@ -271,7 +271,7 @@ export function GenieChat({ mountKey, conversationId, initialMessages, isSignedI
       }),
   );
 
-  const { messages, sendMessage, status, error, regenerate, addToolResult, stop } = useChat({
+  const { messages, setMessages, sendMessage, status, error, regenerate, addToolResult, stop } = useChat({
     id: chatSessionId,
     messages: mountMessages,
     transport,
@@ -400,6 +400,60 @@ export function GenieChat({ mountKey, conversationId, initialMessages, isSignedI
     },
     [messages, sendMessage],
   );
+
+  const cartEventTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    const handleCartMutation = (e: Event) => {
+      const customEvent = e as CustomEvent<{ action: string; product?: Product }>;
+      const { action, product } = customEvent.detail;
+      
+      if (cartEventTimeoutRef.current) {
+        clearTimeout(cartEventTimeoutRef.current);
+      }
+      
+      cartEventTimeoutRef.current = setTimeout(async () => {
+        try {
+          const res = await fetch("/api/cart-event", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action, product, language: useShoppingStore.getState().language })
+          });
+          if (res.ok) {
+            const data = await res.json();
+            if (data.message) {
+              setMessages((prev) => [
+                ...prev,
+                {
+                  id: nanoid(),
+                  role: "assistant",
+                  // We add parts explicitly as standard UIMessage shape
+                  parts: [{ type: "text", text: data.message }],
+                  metadata: { type: "cart_event", action }
+                }
+              ]);
+            }
+          }
+        } catch (error) {
+          logger.error("genie-chat", "Failed to handle cart mutation", { error });
+        }
+      }, 1000);
+    };
+
+    const handleCheckoutIntent = () => {
+      const lang = useShoppingStore.getState().language;
+      send(t(lang, "checkoutIntent"));
+    };
+
+    window.addEventListener("cart-mutation", handleCartMutation);
+    window.addEventListener("checkout-intent", handleCheckoutIntent);
+    
+    return () => {
+      window.removeEventListener("cart-mutation", handleCartMutation);
+      window.removeEventListener("checkout-intent", handleCheckoutIntent);
+      if (cartEventTimeoutRef.current) clearTimeout(cartEventTimeoutRef.current);
+    };
+  }, [send, setMessages]);
 
   const handleHeroStarterSelect = useCallback(
     (selection: HeroStarterSelection) => {

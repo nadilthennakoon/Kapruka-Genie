@@ -20,6 +20,7 @@ import { OrderSuccess } from "./order-success";
 import { OrderTimelineView } from "./order-timeline";
 import { ProductCard } from "./product-card";
 import { ProductGrid } from "./product-grid";
+import { CartEventMessage } from "./cart-event-message";
 
 type ToolPart = ToolUIPart | DynamicToolUIPart;
 
@@ -170,6 +171,10 @@ export interface MessageRendererProps {
 }
 
 export function MessageRenderer({ message, status, isLastMessage = false }: MessageRendererProps) {
+  if ((message.metadata as any)?.type === "cart_event") {
+    return <CartEventMessage message={message} />;
+  }
+
   const isAssistant = message.role === "assistant";
   const isStreaming = isLastMessage && isAssistant && status === "streaming";
   const lastTextPartIndex = getLastTextPartIndex(message.parts);
